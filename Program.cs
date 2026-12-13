@@ -1,1 +1,12 @@
-﻿Console.WriteLine("Hello, World!");
+﻿
+using Blaze.UCI;
+
+while (true)
+{
+    string? command = Console.ReadLine();
+
+    if (UCI.ProcessCommand(command))
+    {
+        break;
+    }
+}
