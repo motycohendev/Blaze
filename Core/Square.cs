@@ -11,6 +11,13 @@
         public int File => Index % 8;
         public int Rank => Index / 8;
 
+        public bool IsNone => Index == -1;
+
+        /// <summary>
+        /// Represents an empty square.
+        /// </summary>
+        public static Square None => new(-1, true);
+
         public Square(int index)
         {
             if ((uint)index >= 64)
@@ -19,12 +26,13 @@
             Index = index;
         }
 
-        public bool IsNone => Index == -1;
-
-        /// <summary>
-        /// Represents an empty square.
-        /// </summary>
-        public static Square None => new Square(-1);
+        //Special constructor for the None square, which has an index of -1
+        private Square(int index, bool isNone)
+        {
+            if (isNone && index != -1 || !isNone && (uint)index >= 64)
+                throw new ArgumentOutOfRangeException(nameof(index));
+            Index = index;
+        }
 
         /// <summary>
         /// Returns the square in algebraic notation (e.g. "e4").

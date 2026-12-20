@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="../Blaze.Tests/Blaze.Tests.csproj" Id="ce68a76c-b77f-42d5-a5eb-e399452565fa" />
   <Project Path="Blaze.csproj" />
 </Solution>

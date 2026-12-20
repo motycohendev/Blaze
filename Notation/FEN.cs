@@ -1,8 +1,9 @@
 ﻿using Blaze.Core;
+using System.Text;
 
 namespace Blaze.Notation
 {
-    public static class FEN
+    public static class Fen
     {
         public const string StartingFenString = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -138,6 +139,101 @@ namespace Blaze.Notation
 
             position.EnPassantSquare = square;
 
+        }
+
+        /// <summary>
+        /// Converts a chess position into a FEN string.
+        /// </summary>
+        public static string Generate(Position position)
+        {
+            StringBuilder fen = new();
+
+            // Piece placement.
+            for (int rank = 7; rank >= 0; rank--)
+            {
+                int emptySquares = 0;
+
+                for (int file = 0; file < 8; file++)
+                {
+                    Square square = new(rank * 8 + file);
+                    Piece piece = position.Board.GetPieceAt(square);
+
+                    if (piece.IsNone)
+                    {
+                        emptySquares++;
+                        continue;
+                    }
+
+                    if (emptySquares > 0)
+                    {
+                        fen.Append(emptySquares);
+                        emptySquares = 0;
+                    }
+
+                    fen.Append(GetPieceSymbol(piece));
+                }
+
+                if (emptySquares > 0)
+                    fen.Append(emptySquares);
+
+                if (rank > 0)
+                    fen.Append('/');
+            }
+
+            // Side to move.
+            fen.Append(position.SideToMove == Color.White ? " w " : " b ");
+
+            // Castling rights.
+            CastlingRights rights = position.CastlingRights;
+
+            if (rights == CastlingRights.None)
+            {
+                fen.Append('-');
+            }
+            else
+            {
+                if ((rights & CastlingRights.WhiteKingSide) != 0)
+                    fen.Append('K');
+
+                if ((rights & CastlingRights.WhiteQueenSide) != 0)
+                    fen.Append('Q');
+
+                if ((rights & CastlingRights.BlackKingSide) != 0)
+                    fen.Append('k');
+
+                if ((rights & CastlingRights.BlackQueenSide) != 0)
+                    fen.Append('q');
+            }
+
+            // En passant square.
+            fen.Append(' ');
+
+            fen.Append(position.EnPassantSquare.IsNone ? "-" : position.EnPassantSquare.ToString());
+
+            // Move counters.
+            fen.Append($" {position.HalfmoveClock}");
+            fen.Append($" {position.FullmoveNumber}");
+
+            return fen.ToString();
+        }
+
+        private static char GetPieceSymbol(Piece piece)
+        {
+            char symbol = piece.Type switch
+            {
+                PieceType.Pawn => 'p',
+                PieceType.Knight => 'n',
+                PieceType.Bishop => 'b',
+                PieceType.Rook => 'r',
+                PieceType.Queen => 'q',
+                PieceType.King => 'k',
+
+                _ => throw new ArgumentException("Invalid piece type.")
+            };
+
+            return piece.Color == Color.White
+                ? char.ToUpperInvariant(symbol)
+                : symbol;
         }
     }
 }
