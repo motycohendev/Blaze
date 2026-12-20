@@ -3,7 +3,7 @@
     /// <summary>
     /// Represents a chessboard using twelve piece bitboards.
     /// </summary>
-    public sealed class Board
+    public class Board
     {
         private readonly ulong[] pieceBitboards = new ulong[12];
 

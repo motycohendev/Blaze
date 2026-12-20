@@ -19,6 +19,13 @@
             Index = index;
         }
 
+        public bool IsNone => Index == -1;
+
+        /// <summary>
+        /// Represents an empty square.
+        /// </summary>
+        public static Square None => new Square(-1);
+
         /// <summary>
         /// Returns the square in algebraic notation (e.g. "e4").
         /// </summary>

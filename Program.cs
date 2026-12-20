@@ -1,4 +1,7 @@
-﻿using Blaze.UCI;
+﻿using Blaze.Core;
+using Blaze.UCI;
+
+Console.WriteLine(Square.None.Index);
 
 while (true)
 {

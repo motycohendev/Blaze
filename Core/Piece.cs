@@ -17,7 +17,7 @@
         }
 
         /// <summary>
-        /// Represents an empty square.
+        /// Represents an empty piece.
         /// </summary>
         public static Piece None => default;
 
