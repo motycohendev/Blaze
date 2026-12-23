@@ -1,10 +1,11 @@
-﻿namespace Blaze.Core
+﻿
+namespace Blaze.Core
 {
     /// <summary>
     /// Represents a chessboard square using a zero-based index (0-63),
     /// starting from a1 (0) and ending at h8 (63).
     /// </summary>
-    public readonly struct Square
+    public readonly struct Square : IEquatable<Square>
     {
         public int Index { get; }
 
@@ -14,7 +15,7 @@
         public bool IsNone => Index == -1;
 
         /// <summary>
-        /// Represents an empty square.
+        /// Represents an invalid or undefined square.
         /// </summary>
         public static Square None => new(-1, true);
 
@@ -26,11 +27,14 @@
             Index = index;
         }
 
-        //Special constructor for the None square, which has an index of -1
+        /// <summary>
+        /// Creates the special None square.
+        /// </summary>
         private Square(int index, bool isNone)
         {
             if (isNone && index != -1 || !isNone && (uint)index >= 64)
                 throw new ArgumentOutOfRangeException(nameof(index));
+
             Index = index;
         }
 
@@ -39,6 +43,9 @@
         /// </summary>
         public override string ToString()
         {
+            if (IsNone)
+                return "-";
+
             return $"{(char)('a' + File)}{Rank + 1}";
         }
 
@@ -47,7 +54,7 @@
         /// </summary>
         public static bool TryParse(string? value, out Square square)
         {
-            square = default;
+            square = None;
 
             if (value == null || value.Length != 2)
                 return false;
@@ -61,6 +68,31 @@
             square = new Square((rank - '1') * 8 + (file - 'a'));
 
             return true;
+        }
+
+        public bool Equals(Square other)
+        {
+            return Index == other.Index;
+        }
+
+        public override bool Equals(object? obj)
+        {
+            return obj is Square other && Equals(other);
+        }
+
+        public override int GetHashCode()
+        {
+            return Index;
+        }
+
+        public static bool operator ==(Square left, Square right)
+        {
+            return left.Equals(right);
+        }
+
+        public static bool operator !=(Square left, Square right)
+        {
+            return !left.Equals(right);
         }
     }
 }

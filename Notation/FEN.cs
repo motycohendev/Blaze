@@ -60,7 +60,7 @@ namespace Blaze.Notation
 
                         Piece piece = ParsePiece(symbol);
 
-                        position.Board.AddPiece(piece, new Square(rank * 8 + file));
+                        position.board.AddPiece(piece, new Square(rank * 8 + file));
 
                         file++;
                     }
@@ -156,7 +156,7 @@ namespace Blaze.Notation
                 for (int file = 0; file < 8; file++)
                 {
                     Square square = new(rank * 8 + file);
-                    Piece piece = position.Board.GetPieceAt(square);
+                    Piece piece = position.board.GetPieceAt(square);
 
                     if (piece.IsNone)
                     {

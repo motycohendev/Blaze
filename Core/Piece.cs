@@ -3,7 +3,7 @@
     /// <summary>
     /// Represents a chess piece with a type and color.
     /// </summary>
-    public readonly struct Piece
+    public readonly struct Piece : IEquatable<Piece>
     {
         public PieceType Type { get; }
         public Color Color { get; }
@@ -41,6 +41,40 @@
                 throw new ArgumentOutOfRangeException(nameof(color));
 
             return (int)color * 6 + (int)type - 1;
+        }
+
+        /// <summary>
+        /// Determines whether this piece is equal to another piece.
+        /// </summary>
+        public bool Equals(Piece other)
+        {
+            return Type == other.Type && Color == other.Color;
+        }
+
+        /// <summary>
+        /// Determines whether this piece is equal to another object.
+        /// </summary>
+        public override bool Equals(object? obj)
+        {
+            return obj is Piece other && Equals(other);
+        }
+
+        /// <summary>
+        /// Returns a hash code for this piece.
+        /// </summary>
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(Type, Color);
+        }
+
+        public static bool operator ==(Piece left, Piece right)
+        {
+            return left.Equals(right);
+        }
+
+        public static bool operator !=(Piece left, Piece right)
+        {
+            return !left.Equals(right);
         }
     }
 

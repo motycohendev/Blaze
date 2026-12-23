@@ -1,4 +1,7 @@
 ﻿
+using Blaze.Core;
+using Blaze.Notation;
+
 namespace Blaze.UCI
 {
     /// <summary>
@@ -39,6 +42,7 @@ namespace Blaze.UCI
                     break;
 
                 case "position":
+                    HandlePosition(tokens);
                     break;
 
                 case "go":
@@ -51,12 +55,61 @@ namespace Blaze.UCI
                 case "quit":
                     return true;
 
+
+                case "d":
+                    Engine.DisplayPosition();
+                    break;
+
                 default:
                     Console.WriteLine($"Unknown command: {command}");
                     break;
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Handles UCI position command and updates the engine's current position.
+        /// </summary>
+        private static void HandlePosition(string[] tokens)
+        {
+            if (tokens.Length < 2)
+                throw new FormatException("Missing position argument.");
+
+            int movesIndex;
+
+            switch (tokens[1])
+            {
+                case "startpos":
+                    Engine.LoadPosition(Fen.StartingFenString);
+                    movesIndex = 2;
+                    break;
+
+                case "fen":
+                    if (tokens.Length < 8)
+                        throw new FormatException("Incomplete FEN string.");
+
+                    string fen = string.Join(" ", tokens, 2, 6);
+                    Engine.LoadPosition(fen);
+                    movesIndex = 8;
+                    break;
+
+                default:
+                    throw new FormatException("Unknown position argument.");
+            }
+
+            // Apply moves if the command contains a moves section.
+            if (movesIndex < tokens.Length)
+            {
+                if (tokens[movesIndex] != "moves")
+                    throw new FormatException("Expected 'moves' keyword.");
+
+                for (int i = movesIndex + 1; i < tokens.Length; i++)
+                {
+                    Move move = Move.Parse(tokens[i]);
+                    Engine.MakeMove(move);
+                }
+            }
         }
     }
 }

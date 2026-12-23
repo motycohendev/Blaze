@@ -74,7 +74,7 @@
         }
 
         /// <summary>
-        /// Removes a piece from the specified square.
+        /// Removes the given piece from the specified square, and removes the square from the piece's bitboard.
         /// </summary>
         public void RemovePiece(Piece piece, Square square)
         {
@@ -87,6 +87,42 @@
             if (!Bitboard.Contains(pieceBitboards[index], square))
                 throw new InvalidOperationException("Piece does not exist on that square.");
 
+            pieceBitboards[index] &= ~squareBit;
+        }
+
+        /// <summary>
+        /// Moves a piece to a square
+        /// </summary>
+        public void MovePiece(Square startingSquare, Square targetSquare)
+        {
+            Piece piece = GetPieceAt(startingSquare);
+            RemovePiece(piece, startingSquare);
+            AddPiece(piece, targetSquare);
+
+            MovePieceBitboard(piece, startingSquare, targetSquare);
+        }
+
+        /// <summary>
+        /// Moves a piece from one square to another within its bitboard.
+        /// </summary>
+        public void MovePieceBitboard(Piece piece, Square startingSquare, Square targetSquare)
+        {
+            int index = Piece.GetIndex(piece);
+
+            ulong startingBit = 1UL << startingSquare.Index;
+            ulong targetBit = 1UL << targetSquare.Index;
+
+            pieceBitboards[index] &= ~startingBit;
+            pieceBitboards[index] |= targetBit;
+        }
+
+        /// <summary>
+        /// Toggles off a square in a given piece's bitboard
+        /// </summary>
+        public void RemoveSquareFromPieceBitboard(Piece piece, Square square)
+        {
+            int index = Piece.GetIndex(piece);
+            ulong squareBit = 1UL << square.Index;
             pieceBitboards[index] &= ~squareBit;
         }
 

@@ -2,7 +2,7 @@
 {
     public class Position
     {
-        public Board Board { get; } = new();
+        public Board board { get; } = new();
 
         public Color SideToMove { get; internal set; } = Color.White;
 
@@ -14,6 +14,57 @@
         public int HalfmoveClock { get; internal set; }
 
         public int FullmoveNumber { get; internal set; } = 1;
+
+        private readonly Stack<UndoInfo> undoStack = new();
+
+        /// <summary>
+        /// Makes a move on the board and updates all the relevent information
+        /// </summary>
+        public void MakeMove(Move move)
+        {
+            if (move.IsNone)
+                throw new ArgumentException("Cannot make an empty move.", nameof(move));
+            if (move.StartingSquare == move.TargetSquare)
+                throw new ArgumentException("Starting square and target square cannot be the same.", nameof(move));
+
+            Piece CapturedPiece = board.GetPieceAt(move.TargetSquare);
+
+            UndoInfo undoInfo = new(board.GetPieceAt(move.TargetSquare), CapturedPiece, CastlingRights, EnPassantSquare, HalfmoveClock, FullmoveNumber);
+
+            // Capture
+            if (CapturedPiece != Piece.None)
+            {
+                board.RemovePiece(CapturedPiece, move.TargetSquare);
+            }
+            board.MovePiece(move.StartingSquare, move.TargetSquare);
+
+
+            SideToMove = SideToMove == Color.White ? Color.Black : Color.White;
+
+            undoStack.Push(undoInfo);
+
+        }
+
+        /// <summary>
+        /// Unmakes a move on the board and updates all the relevent information
+        /// </summary>
+        public void UndoMove(Move move)
+        {
+            if (undoStack.Count == 0)
+                throw new InvalidOperationException("There are no moves to undo.");
+
+
+            UndoInfo undoInfo = undoStack.Pop();
+
+            board.MovePiece(move.TargetSquare, move.StartingSquare);
+            if (undoInfo.CapturedPiece != Piece.None)
+            {
+                board.AddPiece(undoInfo.CapturedPiece, move.TargetSquare);
+            }
+
+            SideToMove = SideToMove == Color.White ? Color.Black : Color.White;
+
+        }
     }
 
     [Flags]
