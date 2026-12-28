@@ -1,4 +1,6 @@
-﻿namespace Blaze.Core
+﻿using Blaze.Core.MoveGen;
+
+namespace Blaze.Core
 {
     public class Position
     {
@@ -28,16 +30,25 @@
                 throw new ArgumentException("Starting square and target square cannot be the same.", nameof(move));
 
             Piece CapturedPiece = board.GetPieceAt(move.TargetSquare);
+            Piece MovingPiece = board.GetPieceAt(move.StartingSquare);
 
-            UndoInfo undoInfo = new(board.GetPieceAt(move.TargetSquare), CapturedPiece, CastlingRights, EnPassantSquare, HalfmoveClock, FullmoveNumber);
+            UndoInfo undoInfo = new(MovingPiece, CapturedPiece, CastlingRights, EnPassantSquare, HalfmoveClock, FullmoveNumber);
 
             // Capture
             if (CapturedPiece != Piece.None)
             {
                 board.RemovePiece(CapturedPiece, move.TargetSquare);
             }
+            else if (MovingPiece.Type != PieceType.None)
+            {
+                HalfmoveClock++;
+            }
             board.MovePiece(move.StartingSquare, move.TargetSquare);
 
+            if (SideToMove == Color.Black)
+            {
+                FullmoveNumber++;
+            }
 
             SideToMove = SideToMove == Color.White ? Color.Black : Color.White;
 
@@ -63,6 +74,8 @@
             }
 
             SideToMove = SideToMove == Color.White ? Color.Black : Color.White;
+            FullmoveNumber = undoInfo.PreviousFullmoveNumber;
+            HalfmoveClock = undoInfo.PreviousHalfmoveClock;
 
         }
     }

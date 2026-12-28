@@ -1,4 +1,5 @@
 ﻿using Blaze.Core;
+using Blaze.Core.MoveGen;
 using Blaze.Notation;
 
 namespace Blaze
@@ -38,6 +39,14 @@ namespace Blaze
         public static void UndoMove(Move move)
         {
             CurrentPosition.UndoMove(move);
+        }
+
+        /// <summary>
+        /// Returns an array of all legal moves for the current position.
+        /// </summary>
+        public static Move[] GetLegalMoves()
+        {
+            return MoveGenerator.GenerateLegalMoves(CurrentPosition);
         }
 
         /// <summary>

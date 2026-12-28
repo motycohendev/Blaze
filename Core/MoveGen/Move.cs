@@ -1,4 +1,4 @@
-﻿namespace Blaze.Core
+﻿namespace Blaze.Core.MoveGen
 {
     /// <summary>
     /// Represents an internal encoding of a chess move.

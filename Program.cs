@@ -1,5 +1,4 @@
-﻿using Blaze.Core;
-using Blaze.UCI;
+﻿using Blaze.UCI;
 
 while (true)
 {

@@ -1,6 +1,6 @@
-﻿
-using Blaze.Core;
+﻿using Blaze.Core.MoveGen;
 using Blaze.Notation;
+using System.Diagnostics;
 
 namespace Blaze.UCI
 {
@@ -46,7 +46,7 @@ namespace Blaze.UCI
                     break;
 
                 case "go":
-                    Console.WriteLine("bestmove e2e4");
+                    HandleGo(tokens);
                     break;
 
                 case "stop":
@@ -67,6 +67,67 @@ namespace Blaze.UCI
 
             return false;
         }
+
+        /// <summary>
+        /// Selects a random legal move and sends it to the console in UCI bestmove format.
+        /// </summary>
+        private static void HandleGo(string[] tokens)
+        {
+            // Perform a perft test, no need to select a move so return after the test is complete.
+            if (tokens.Length > 1 && tokens[1] == "perft")
+            {
+                PerformPerftTest(tokens);
+                return;
+            }
+
+            // Currently just a place holder, play a random legal move.
+            Random random = new();
+            Move[] moves = Engine.GetLegalMoves();
+            string bestMove = moves[random.Next(0, moves.Length)].ToString();
+            Console.WriteLine($"bestmove {bestMove}");
+        }
+
+
+        /// <summary>
+        /// Runs a Perft test at the specified depth and displays the node count
+        /// for each legal move, along with the total nodes, execution time,
+        /// and nodes per second.
+        /// </summary>
+        private static void PerformPerftTest(string[] tokens)
+        {
+            // Validate the command arguments and make sure the depth is positive.
+            if (tokens.Length < 3 || !int.TryParse(tokens[2], out int depth) || depth < 1)
+            {
+                throw new FormatException("Invalid depth for perft test.");
+            }
+
+            Stopwatch timer = Stopwatch.StartNew();
+            ulong totalNodes = 0;
+
+            // Generate all legal moves from the current position.
+            foreach (Move move in Engine.GetLegalMoves())
+            {
+                // Play the move, and recursively perform the Perft test at depth - 1.
+                Engine.MakeMove(move);
+                ulong nodes = MoveGenerator.PerformPerftTest(Engine.CurrentPosition, depth - 1);
+                Engine.UndoMove(move);
+
+                totalNodes += nodes;
+                Console.WriteLine($"{move}: {nodes} nodes");
+            }
+
+            timer.Stop();
+
+            double elapsedSeconds = timer.Elapsed.TotalSeconds;
+            // ensure we don't divide by zero in case the elapsed time is extremely small.
+            ulong nodesPerSecond = elapsedSeconds > 0 ? (ulong)(totalNodes / elapsedSeconds) : 0;
+
+            Console.WriteLine();
+            Console.WriteLine($"Total nodes: {totalNodes}");
+            Console.WriteLine($"Time: {timer.Elapsed.TotalMilliseconds:F2} ms");
+            Console.WriteLine($"Nodes per second: {nodesPerSecond:N0}");
+        }
+
 
         /// <summary>
         /// Handles UCI position command and updates the engine's current position.
