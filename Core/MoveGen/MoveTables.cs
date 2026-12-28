@@ -7,11 +7,10 @@ namespace Blaze.Core.MoveGen
     /// </summary>
     public static class MoveTables
     {
-        /// <summary>
-        /// Contains the attack bitboard for a knight on each square.
-        /// Index 0 represents a1 and index 63 represents h8.
-        /// </summary>
+        // Contains the attack bitboard for a each piece on each square.
+        // Index 0 represents a1 and index 63 represents h8.
         public static readonly ulong[] KnightAttacks = new ulong[64];
+        public static readonly ulong[] KingAttacks = new ulong[64];
 
         // Possible knight movement offsets (file, rank).
         private static readonly (int File, int Rank)[] KnightOffsets =
@@ -26,10 +25,24 @@ namespace Blaze.Core.MoveGen
             (-1,  2)
         };
 
+        // Possible king movement offsets (file, rank).
+        private static readonly (int File, int Rank)[] KingOffsets =
+        {
+            ( 1,  1),
+            ( 1,  0),
+            ( 1, -1),
+            ( 0, -1),
+            (-1, -1),
+            (-1,  0),
+            (-1,  1),
+            ( 0,  1)
+        };
+
         // Initialize all precomputed attack tables once.
         static MoveTables()
         {
             InitializeKnightAttacks();
+            InitializeKingAttacks();
         }
 
         /// <summary>
@@ -62,6 +75,40 @@ namespace Blaze.Core.MoveGen
                 }
 
                 KnightAttacks[square] = attacks;
+            }
+        }
+
+        /// <summary>
+        /// Calculates the possible king attacks from every square.
+        /// Each result is stored as a bitboard, where set bits represent
+        /// squares the king can attack.
+        /// Does not consider castling moves, or checks.
+        /// </summary>
+        private static void InitializeKingAttacks()
+        {
+            for (int square = 0; square < 64; square++)
+            {
+                int file = square % 8;
+                int rank = square / 8;
+
+                ulong attacks = 0;
+
+                foreach (var (fileOffset, rankOffset) in KingOffsets)
+                {
+                    int targetFile = file + fileOffset;
+                    int targetRank = rank + rankOffset;
+
+                    // Ignore destinations outside the board.
+                    if ((uint)targetFile >= 8 || (uint)targetRank >= 8)
+                        continue;
+
+                    int targetSquare = targetRank * 8 + targetFile;
+
+                    // Add the destination square to the attack bitboard.
+                    attacks |= 1UL << targetSquare;
+                }
+
+                KingAttacks[square] = attacks;
             }
         }
     }

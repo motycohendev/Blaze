@@ -1,4 +1,6 @@
-﻿namespace Blaze.Core.MoveGen
+﻿using Blaze.Notation;
+
+namespace Blaze.Core.MoveGen
 {
     /// <summary>
     /// Generates legal chess moves and provides Perft functionality for testing move generation.
@@ -16,6 +18,7 @@
 
             // Generate moves for each piece type.
             GenerateKnightMoves(position, moves, ref count);
+            GenerateKingMoves(position, moves, ref count);
 
             // Resize the array to contain only the generated moves.
             Array.Resize(ref moves, count);
@@ -48,6 +51,32 @@
 
                     moves[count++] = new Move(knightSquare, targetSquare);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Generates all pseudo-legal moves for the current side's king.
+        /// Moves that land on friendly occupied squares are excluded.
+        /// </summary>
+        private static void GenerateKingMoves(Position position, Move[] moves, ref int count)
+        {
+            ulong king = position.board.GetPieceBitboard(PieceType.King, position.SideToMove);
+
+            if (Bitboard.Count(king) != 1)
+                throw new InvalidOperationException($"There should be exactly one king on the board. instead found {Bitboard.Count(king)} on position {Fen.Generate(position)}");
+
+            ulong friendlyPieces = position.board.GetOccupancy(position.SideToMove);
+
+            //There should only be one king, so we can safely pop the least significant bit to get its square.
+            Square kingSquare = Bitboard.PopLeastSignificantBit(ref king);
+
+            // Exclude squares occupied by friendly pieces.
+            ulong attacks = MoveTables.KingAttacks[kingSquare.Index] & ~friendlyPieces;
+            // Process each available destination square.
+            while (attacks != 0)
+            {
+                Square targetSquare = Bitboard.PopLeastSignificantBit(ref attacks);
+                moves[count++] = new Move(kingSquare, targetSquare);
             }
         }
 
