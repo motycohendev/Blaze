@@ -17,6 +17,7 @@ namespace Blaze.Core.MoveGen
             int count = 0;
 
             // Generate moves for each piece type.
+            GeneratePawnMoves(position, moves, ref count);
             GenerateKnightMoves(position, moves, ref count);
             GenerateKingMoves(position, moves, ref count);
 
@@ -24,6 +25,63 @@ namespace Blaze.Core.MoveGen
             Array.Resize(ref moves, count);
 
             return moves;
+        }
+
+
+        /// <summary>
+        /// Generates all pseudo-legal moves for the current side's pawns.
+        /// Moves that land on friendly occupied squares are excluded.
+        /// </summary>
+        private static void GeneratePawnMoves(Position position, Move[] moves, ref int count)
+        {
+            ulong pawns = position.board.GetPieceBitboard(PieceType.Pawn, position.SideToMove);
+
+            int pushDirection = position.SideToMove == Color.White ? 8 : -8;
+            ulong occupied = position.board.Occupied;
+
+            GeneratePawnSinglePushes(position, pushDirection, occupied, pawns, moves, ref count);
+            GeneratePawnDoublePushes(position, pushDirection, occupied, pawns, moves, ref count);
+
+        }
+
+        private static void GeneratePawnSinglePushes(Position position, int pushDirection, ulong occupied, ulong pawns, Move[] moves, ref int count)
+        {
+            // Promotions are handled separately, so we only consider pawns that are not on the promotion rank.
+            ulong promotionRankMask = position.SideToMove == Color.White ? Bitboard.Rank7 : Bitboard.Rank2;
+            ulong movablePawns = pawns & ~promotionRankMask;
+
+            while (movablePawns != 0)
+            {
+                Square pawnSquare = Bitboard.PopLeastSignificantBit(ref movablePawns);
+                Square targetSquare = new(pawnSquare.Index + pushDirection);
+
+                if (!Bitboard.Contains(occupied, targetSquare))
+                {
+                    moves[count++] = new Move(pawnSquare, targetSquare);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Generates double-square pawn advances from the starting rank.
+        /// </summary>
+        private static void GeneratePawnDoublePushes(Position position, int pushDirection, ulong occupied, ulong pawns, Move[] moves, ref int count)
+        {
+            ulong startingRankMask = position.SideToMove == Color.White ? Bitboard.Rank2 : Bitboard.Rank7;
+            ulong pawnsOnStartingRank = pawns & startingRankMask;
+
+            while (pawnsOnStartingRank != 0)
+            {
+                Square pawnSquare = Bitboard.PopLeastSignificantBit(ref pawnsOnStartingRank);
+                Square intermediateSquare = new(pawnSquare.Index + pushDirection);
+                Square targetSquare = new(pawnSquare.Index + 2 * pushDirection);
+
+                if (!Bitboard.Contains(occupied, intermediateSquare) && !Bitboard.Contains(occupied, targetSquare))
+                {
+                    moves[count++] = new Move(pawnSquare, targetSquare);
+                }
+
+            }
         }
 
         /// <summary>
