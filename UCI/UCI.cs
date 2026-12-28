@@ -109,7 +109,7 @@ namespace Blaze.UCI
             {
                 // Play the move, and recursively perform the Perft test at depth - 1.
                 Engine.MakeMove(move);
-                ulong nodes = MoveGenerator.PerformPerftTest(Engine.CurrentPosition, depth - 1);
+                ulong nodes = depth == 1 ? 1 :MoveGenerator.PerformPerftTest(Engine.CurrentPosition, depth - 1);
                 Engine.UndoMove(move);
 
                 totalNodes += nodes;

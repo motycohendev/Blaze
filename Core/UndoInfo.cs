@@ -8,16 +8,19 @@
         public Piece MovingPiece { get; }
         public Piece CapturedPiece { get; }
 
+        public PieceType PromotionPieceType { get; }
+
         public CastlingRights PreviousCastlingRights { get; }
         public Square PreviousEnPassantSquare { get; }
 
         public int PreviousHalfmoveClock { get; }
         public int PreviousFullmoveNumber { get; }
 
-        public UndoInfo(Piece movingPiece, Piece capturedPiece, CastlingRights previousCastlingRights, Square previousEnPassantSquare, int previousHalfmoveClock, int previousFullmoveNumber)
+        public UndoInfo(Piece movingPiece, Piece capturedPiece, PieceType promotionPieceType, CastlingRights previousCastlingRights, Square previousEnPassantSquare, int previousHalfmoveClock, int previousFullmoveNumber)
         {
             MovingPiece = movingPiece;
             CapturedPiece = capturedPiece;
+            PromotionPieceType = promotionPieceType;
             PreviousCastlingRights = previousCastlingRights;
             PreviousEnPassantSquare = previousEnPassantSquare;
             PreviousHalfmoveClock = previousHalfmoveClock;

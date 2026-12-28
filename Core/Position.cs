@@ -32,7 +32,7 @@ namespace Blaze.Core
             Piece CapturedPiece = board.GetPieceAt(move.TargetSquare);
             Piece MovingPiece = board.GetPieceAt(move.StartingSquare);
 
-            UndoInfo undoInfo = new(MovingPiece, CapturedPiece, CastlingRights, EnPassantSquare, HalfmoveClock, FullmoveNumber);
+            UndoInfo undoInfo = new(MovingPiece, CapturedPiece, move.PromotionPiece, CastlingRights, EnPassantSquare, HalfmoveClock, FullmoveNumber);
 
             // Capture
             if (CapturedPiece != Piece.None)
@@ -44,6 +44,13 @@ namespace Blaze.Core
                 HalfmoveClock++;
             }
             board.MovePiece(move.StartingSquare, move.TargetSquare);
+
+            // Promotion
+            if (move.PromotionPiece != PieceType.None)
+            {
+                board.RemovePiece(MovingPiece, move.TargetSquare);
+                board.AddPiece(new Piece(move.PromotionPiece, MovingPiece.Color), move.TargetSquare);
+            }
 
             if (SideToMove == Color.Black)
             {
@@ -67,7 +74,16 @@ namespace Blaze.Core
 
             UndoInfo undoInfo = undoStack.Pop();
 
+            // Promotion
+            if (undoInfo.PromotionPieceType != PieceType.None)
+            {
+                board.RemovePiece(new Piece(undoInfo.PromotionPieceType, undoInfo.MovingPiece.Color), move.TargetSquare);
+                board.AddPiece(undoInfo.MovingPiece, move.TargetSquare);
+            }
+
             board.MovePiece(move.TargetSquare, move.StartingSquare);
+
+            // Capture
             if (undoInfo.CapturedPiece != Piece.None)
             {
                 board.AddPiece(undoInfo.CapturedPiece, move.TargetSquare);

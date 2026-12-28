@@ -1,6 +1,4 @@
-﻿using Blaze.Notation;
-
-namespace Blaze.Core.MoveGen
+﻿namespace Blaze.Core.MoveGen
 {
     /// <summary>
     /// Generates legal chess moves and provides Perft functionality for testing move generation.
@@ -35,21 +33,28 @@ namespace Blaze.Core.MoveGen
         private static void GeneratePawnMoves(Position position, Move[] moves, ref int count)
         {
             ulong pawns = position.board.GetPieceBitboard(PieceType.Pawn, position.SideToMove);
+            ulong opponentPieces = position.board.GetOccupancy(position.SideToMove == Color.White ? Color.Black : Color.White);
 
             int pushDirection = position.SideToMove == Color.White ? 8 : -8;
             ulong occupied = position.board.Occupied;
 
+            GeneratePawnCaptures(position, opponentPieces, pawns, moves, ref count);
             GeneratePawnSinglePushes(position, pushDirection, occupied, pawns, moves, ref count);
             GeneratePawnDoublePushes(position, pushDirection, occupied, pawns, moves, ref count);
+            GeneratePawnPromotions(position, pushDirection, occupied, opponentPieces, pawns, moves, ref count);
 
         }
 
+        /// <summary>
+        /// Generates non-promotions pawn pushes.
+        /// </summary>
         private static void GeneratePawnSinglePushes(Position position, int pushDirection, ulong occupied, ulong pawns, Move[] moves, ref int count)
         {
             // Promotions are handled separately, so we only consider pawns that are not on the promotion rank.
             ulong promotionRankMask = position.SideToMove == Color.White ? Bitboard.Rank7 : Bitboard.Rank2;
             ulong movablePawns = pawns & ~promotionRankMask;
 
+            // Loop over all pawn squares and generate moves for each.
             while (movablePawns != 0)
             {
                 Square pawnSquare = Bitboard.PopLeastSignificantBit(ref movablePawns);
@@ -67,9 +72,11 @@ namespace Blaze.Core.MoveGen
         /// </summary>
         private static void GeneratePawnDoublePushes(Position position, int pushDirection, ulong occupied, ulong pawns, Move[] moves, ref int count)
         {
+            // Pawns can only double push from their starting rank, so we filter for those pawns.
             ulong startingRankMask = position.SideToMove == Color.White ? Bitboard.Rank2 : Bitboard.Rank7;
             ulong pawnsOnStartingRank = pawns & startingRankMask;
 
+            // Loop over all pawn squares and generate moves for each.
             while (pawnsOnStartingRank != 0)
             {
                 Square pawnSquare = Bitboard.PopLeastSignificantBit(ref pawnsOnStartingRank);
@@ -81,6 +88,70 @@ namespace Blaze.Core.MoveGen
                     moves[count++] = new Move(pawnSquare, targetSquare);
                 }
 
+            }
+        }
+
+        /// <summary>
+        /// Generates non-promotions pawn captures.
+        /// </summary>
+        private static void GeneratePawnCaptures(Position position, ulong opponentPieces, ulong pawns, Move[] moves, ref int count)
+        {
+            ulong[] pawnAttacks = position.SideToMove == Color.White ? MoveTables.WhitePawnAttacks : MoveTables.BlackPawnAttacks;
+
+            // Promotions are handled separately, so we only consider pawns that are not on the promotion rank.
+            ulong promotionRankMask = position.SideToMove == Color.White ? Bitboard.Rank7 : Bitboard.Rank2;
+            ulong moveablePawns = pawns & ~promotionRankMask;
+
+            // Loop over all pawn squares and generate captures for each.
+            while (moveablePawns != 0)
+            {
+                Square pawnSquare = Bitboard.PopLeastSignificantBit(ref moveablePawns);
+
+                // Can only capture on squares occupied by opponent pieces.
+                ulong attacks = pawnAttacks[pawnSquare.Index] & opponentPieces;
+                while (attacks != 0)
+                {
+                    Square targetSquare = Bitboard.PopLeastSignificantBit(ref attacks);
+                    moves[count++] = new Move(pawnSquare, targetSquare);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Generates promotions pawn pushes and captures
+        /// </summary>
+        private static void GeneratePawnPromotions(Position position, int pushDirection, ulong occupied, ulong opponentPieces, ulong pawns, Move[] moves, ref int count)
+        {
+            ulong[] pawnAttacks = position.SideToMove == Color.White ? MoveTables.WhitePawnAttacks : MoveTables.BlackPawnAttacks;
+            ulong promotionRank = position.SideToMove == Color.White ? Bitboard.Rank7 : Bitboard.Rank2;
+            ulong pawnsOnPromotionRank = pawns & promotionRank;
+
+            while (pawnsOnPromotionRank != 0)
+            {
+                Square pawnSquare = Bitboard.PopLeastSignificantBit(ref pawnsOnPromotionRank);
+
+                // Pawn Pushes
+                Square TargetSquare = new Square(pawnSquare.Index + pushDirection);
+
+                if (!Bitboard.Contains(occupied, TargetSquare))
+                {
+                    moves[count++] = new Move(pawnSquare, TargetSquare, PieceType.Knight);
+                    moves[count++] = new Move(pawnSquare, TargetSquare, PieceType.Bishop);
+                    moves[count++] = new Move(pawnSquare, TargetSquare, PieceType.Rook);
+                    moves[count++] = new Move(pawnSquare, TargetSquare, PieceType.Queen);
+                }
+
+
+                // Pawn Captures
+                ulong captures = pawnAttacks[pawnSquare.Index] & opponentPieces;
+                while (captures != 0)
+                {
+                    Square targetSquare = Bitboard.PopLeastSignificantBit(ref captures);
+                    moves[count++] = new Move(pawnSquare, targetSquare, PieceType.Knight);
+                    moves[count++] = new Move(pawnSquare, targetSquare, PieceType.Bishop);
+                    moves[count++] = new Move(pawnSquare, targetSquare, PieceType.Rook);
+                    moves[count++] = new Move(pawnSquare, targetSquare, PieceType.Queen);
+                }
             }
         }
 
@@ -120,21 +191,24 @@ namespace Blaze.Core.MoveGen
         {
             ulong king = position.board.GetPieceBitboard(PieceType.King, position.SideToMove);
 
-            if (Bitboard.Count(king) != 1)
-                throw new InvalidOperationException($"There should be exactly one king on the board. instead found {Bitboard.Count(king)} on position {Fen.Generate(position)}");
+            //TODO add back when legal move generation is finished
+            //if (Bitboard.Count(king) != 1)
+            //    throw new InvalidOperationException($"There should be exactly one king on the board. instead found {Bitboard.Count(king)} on position {Fen.Generate(position)}");
 
             ulong friendlyPieces = position.board.GetOccupancy(position.SideToMove);
 
             //There should only be one king, so we can safely pop the least significant bit to get its square.
-            Square kingSquare = Bitboard.PopLeastSignificantBit(ref king);
-
-            // Exclude squares occupied by friendly pieces.
-            ulong attacks = MoveTables.KingAttacks[kingSquare.Index] & ~friendlyPieces;
-            // Process each available destination square.
-            while (attacks != 0)
+            while (king != 0)
             {
-                Square targetSquare = Bitboard.PopLeastSignificantBit(ref attacks);
-                moves[count++] = new Move(kingSquare, targetSquare);
+                Square kingSquare = Bitboard.PopLeastSignificantBit(ref king);
+                // Exclude squares occupied by friendly pieces.
+                ulong attacks = MoveTables.KingAttacks[kingSquare.Index] & ~friendlyPieces;
+                // Process each available destination square.
+                while (attacks != 0)
+                {
+                    Square targetSquare = Bitboard.PopLeastSignificantBit(ref attacks);
+                    moves[count++] = new Move(kingSquare, targetSquare);
+                }
             }
         }
 

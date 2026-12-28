@@ -9,8 +9,19 @@ namespace Blaze.Core.MoveGen
     {
         // Contains the attack bitboard for a each piece on each square.
         // Index 0 represents a1 and index 63 represents h8.
+        public static readonly ulong[] WhitePawnAttacks = new ulong[64];
+        public static readonly ulong[] BlackPawnAttacks = new ulong[64];
         public static readonly ulong[] KnightAttacks = new ulong[64];
         public static readonly ulong[] KingAttacks = new ulong[64];
+
+        // Possible pawn attack offsets (file, rank) for white and black.
+        private static readonly (int File, int Rank)[] PawnOffsets =
+        {
+            ( -1,  1), // White pawn capture left
+            (  1,  1), // White pawn capture right
+            ( -1, -1), // Black pawn capture left
+            (  1, -1)  // Black pawn capture right
+        };
 
         // Possible knight movement offsets (file, rank).
         private static readonly (int File, int Rank)[] KnightOffsets =
@@ -41,8 +52,41 @@ namespace Blaze.Core.MoveGen
         // Initialize all precomputed attack tables once.
         static MoveTables()
         {
+            InitializePawnAttacks();
             InitializeKnightAttacks();
             InitializeKingAttacks();
+        }
+
+        /// <summary>
+        /// Calculates the possible pawn captures from every square.
+        /// Each result is stored as a bitboard, where set bits represent
+        /// squares the pawn can capture.
+        /// </summary>
+        private static void InitializePawnAttacks()
+        {
+            for (int square = 0; square < 64; square++)
+            {
+                int file = square % 8;
+                int rank = square / 8;
+                ulong whiteAttacks = 0;
+                ulong blackAttacks = 0;
+                foreach (var (fileOffset, rankOffset) in PawnOffsets)
+                {
+                    int targetFile = file + fileOffset;
+                    int targetRank = rank + rankOffset;
+                    // Ignore destinations outside the board.
+                    if ((uint)targetFile >= 8 || (uint)targetRank >= 8)
+                        continue;
+                    int targetSquare = targetRank * 8 + targetFile;
+                    // Add the destination square to the appropriate attack bitboard.
+                    if (rankOffset > 0)
+                        whiteAttacks |= 1UL << targetSquare;
+                    else
+                        blackAttacks |= 1UL << targetSquare;
+                }
+                WhitePawnAttacks[square] = whiteAttacks;
+                BlackPawnAttacks[square] = blackAttacks;
+            }
         }
 
         /// <summary>

@@ -74,7 +74,7 @@
         }
 
         /// <summary>
-        /// Removes the given piece from the specified square, and removes the square from the piece's bitboard.
+        /// Removes the given piece from the specified square.
         /// </summary>
         public void RemovePiece(Piece piece, Square square)
         {
