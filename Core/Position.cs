@@ -66,6 +66,16 @@ namespace Blaze.Core
                 board.RemovePiece(capturedPawn, capturedPawnSquare);
             }
 
+            //Castling 
+            if (MovingPiece.Type == PieceType.King && Math.Abs(move.StartingSquare.File - move.TargetSquare.File) == 2)
+            {
+                int rookStartingFile = move.TargetSquare.File == 6 ? 7 : 0;
+                int rookTargetFile = move.TargetSquare.File == 6 ? 5 : 3;
+                Square rookStartingSquare = new Square(move.StartingSquare.Rank, rookStartingFile);
+                Square rookTargetSquare = new Square(move.StartingSquare.Rank, rookTargetFile);
+                board.MovePiece(rookStartingSquare, rookTargetSquare);
+            }
+
             // Double pawn push
             if (MovingPiece.Type == PieceType.Pawn && Math.Abs(move.StartingSquare.Rank - move.TargetSquare.Rank) == 2)
             {
@@ -112,6 +122,16 @@ namespace Blaze.Core
             if (undoInfo.CapturedPiece != Piece.None)
             {
                 board.AddPiece(undoInfo.CapturedPiece, move.TargetSquare);
+            }
+
+            //Castling
+            if (undoInfo.MovingPiece.Type == PieceType.King && Math.Abs(move.StartingSquare.File - move.TargetSquare.File) == 2)
+            {
+                int rookStartingFile = move.TargetSquare.File == 6 ? 7 : 0;
+                int rookTargetFile = move.TargetSquare.File == 6 ? 5 : 3;
+                Square rookStartingSquare = new Square(move.StartingSquare.Rank, rookStartingFile);
+                Square rookTargetSquare = new Square(move.StartingSquare.Rank, rookTargetFile);
+                board.MovePiece(rookTargetSquare, rookStartingSquare);
             }
 
             SideToMove = SideToMove == Color.White ? Color.Black : Color.White;

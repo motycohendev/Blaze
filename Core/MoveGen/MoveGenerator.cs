@@ -10,17 +10,16 @@
         /// </summary>
         public static Move[] GenerateLegalMoves(Position position)
         {
-            // Allocate space for the generated moves.
             Move[] moves = new Move[256];
             int count = 0;
 
-            // Generate moves for each piece type.
+            ulong opponentAttacks = GetOpponentAttacks(position);
+
             GeneratePawnMoves(position, moves, ref count);
             GenerateKnightMoves(position, moves, ref count);
-            GenerateKingMoves(position, moves, ref count);
+            GenerateKingMoves(position, opponentAttacks, moves, ref count);
             GenerateSlidingMoves(position, moves, ref count);
 
-            // Resize the array to contain only the generated moves.
             Array.Resize(ref moves, count);
 
             return moves;
@@ -208,27 +207,68 @@
         /// Generates all pseudo-legal moves for the current side's king.
         /// Moves that land on friendly occupied squares are excluded.
         /// </summary>
-        private static void GenerateKingMoves(Position position, Move[] moves, ref int count)
+        private static void GenerateKingMoves(Position position, ulong opponentAttacks, Move[] moves, ref int count)
         {
             ulong king = position.board.GetPieceBitboard(PieceType.King, position.SideToMove);
 
-            //TODO add back when legal move generation is finished
+            //TODO remove when done with legal movegen
             //if (Bitboard.Count(king) != 1)
-            //    throw new InvalidOperationException($"There should be exactly one king on the board. instead found {Bitboard.Count(king)} on position {Fen.Generate(position)}");
+              //  throw new InvalidOperationException($"There should be exactly one king on the board. instead found {Bitboard.Count(king)} on position {Fen.Generate(position)}");
 
             ulong friendlyPieces = position.board.GetOccupancy(position.SideToMove);
 
-            //There should only be one king, so we can safely pop the least significant bit to get its square.
             while (king != 0)
             {
                 Square kingSquare = Bitboard.PopLeastSignificantBit(ref king);
                 // Exclude squares occupied by friendly pieces.
-                ulong attacks = MoveTables.KingAttacks[kingSquare.Index] & ~friendlyPieces;
+                ulong attacks = MoveTables.KingAttacks[kingSquare.Index] & ~friendlyPieces & ~opponentAttacks;
                 // Process each available destination square.
                 while (attacks != 0)
                 {
                     Square targetSquare = Bitboard.PopLeastSignificantBit(ref attacks);
                     moves[count++] = new Move(kingSquare, targetSquare);
+                }
+            }
+
+            GenerateCastlingMoves(position, opponentAttacks, moves, ref count);
+        }
+
+        private static void GenerateCastlingMoves(Position position, ulong opponentAttacks, Move[] moves, ref int count)
+        {
+            ulong king = position.board.GetPieceBitboard(PieceType.King, position.SideToMove);
+            // TODO remove when done with legal movegen
+            if (king == 0) 
+                return;
+
+            Square kingSquare = Bitboard.PopLeastSignificantBit(ref king);
+
+            CastlingRights kingSideCastlingFlag = position.SideToMove == Color.White ? CastlingRights.WhiteKingSide : CastlingRights.BlackKingSide;
+            CastlingRights queenSideCastlingFlag = position.SideToMove == Color.White ? CastlingRights.WhiteQueenSide : CastlingRights.BlackQueenSide;
+
+            bool canCastleKingSide = position.CastlingRights.HasFlag(kingSideCastlingFlag);
+            bool canCastleQueenSide = position.CastlingRights.HasFlag(queenSideCastlingFlag);
+
+            if (canCastleKingSide)
+            {
+                Square fSquare = new Square(kingSquare.Rank, 5);
+                Square gSquare = new Square(kingSquare.Rank, 6);
+                // Check if the squares between the king and rook are empty and not attacked.
+                if (position.board.GetPieceAt(fSquare) == Piece.None && position.board.GetPieceAt(gSquare) == Piece.None &&
+                    !Bitboard.Contains(opponentAttacks, fSquare) && !Bitboard.Contains(opponentAttacks, gSquare))
+                {
+                    moves[count++] = new Move(kingSquare, gSquare);
+                }
+            }
+            if (canCastleQueenSide)
+            {
+                Square dSquare = new Square(kingSquare.Rank, 3);
+                Square cSquare = new Square(kingSquare.Rank, 2);
+                Square bSquare = new Square(kingSquare.Rank, 1);
+                // Check if the squares between the king and rook are empty and not attacked.
+                if (position.board.GetPieceAt(dSquare) == Piece.None && position.board.GetPieceAt(cSquare) == Piece.None && position.board.GetPieceAt(bSquare) == Piece.None &&
+                    !Bitboard.Contains(opponentAttacks, dSquare) && !Bitboard.Contains(opponentAttacks, cSquare))
+                {
+                    moves[count++] = new Move(kingSquare, cSquare);
                 }
             }
         }
@@ -271,7 +311,82 @@
             }
         }
 
-        
+        /// <summary>
+        /// Gets all squares attacked by the specified color.
+        /// </summary>
+        public static ulong GetAttackedSquares(Position position, Color attackingColor)
+        {
+            ulong attacks = 0;
+
+            // All occupied squares except for the king square, as certain edge cases can arise when a rook checks a king,
+            // making the square behind the king seems safe
+            ulong occupied = position.board.Occupied & ~position.board.GetPieceBitboard(PieceType.King, attackingColor);
+
+            // Pawn attacks.
+            ulong pawns = position.board.GetPieceBitboard(PieceType.Pawn, attackingColor);
+
+            ulong[] pawnAttackTable = attackingColor == Color.White ? MoveTables.WhitePawnAttacks : MoveTables.BlackPawnAttacks;
+
+            while (pawns != 0)
+            {
+                Square square = Bitboard.PopLeastSignificantBit(ref pawns);
+                attacks |= pawnAttackTable[square.Index];
+            }
+
+            // Knight attacks.
+            ulong knights = position.board.GetPieceBitboard(PieceType.Knight, attackingColor);
+
+            while (knights != 0)
+            {
+                Square square = Bitboard.PopLeastSignificantBit(ref knights);
+                attacks |= MoveTables.KnightAttacks[square.Index];
+            }
+
+            // King attacks.
+            ulong kings = position.board.GetPieceBitboard(PieceType.King, attackingColor);
+
+            while (kings != 0)
+            {
+                Square square = Bitboard.PopLeastSignificantBit(ref kings);
+                attacks |= MoveTables.KingAttacks[square.Index];
+            }
+
+            // Bishop and queen attacks.
+            ulong bishops = position.board.GetPieceBitboard(PieceType.Bishop, attackingColor);
+
+            ulong queens = position.board.GetPieceBitboard(PieceType.Queen, attackingColor);
+
+            ulong diagonalSliders = bishops | queens;
+
+            while (diagonalSliders != 0)
+            {
+                Square square = Bitboard.PopLeastSignificantBit(ref diagonalSliders);
+                attacks |= MagicBitboards.GetBishopAttacks(square, occupied);
+            }
+
+            // Rook and queen attacks.
+            ulong rooks = position.board.GetPieceBitboard(PieceType.Rook, attackingColor);
+
+            ulong orthogonalSliders = rooks | queens;
+
+            while (orthogonalSliders != 0)
+            {
+                Square square = Bitboard.PopLeastSignificantBit(ref orthogonalSliders);
+                attacks |= MagicBitboards.GetRookAttacks(square, occupied);
+            }
+
+            return attacks;
+        }
+
+        /// <summary>
+        /// Gets all squares attacked by the opponent of the side to move.
+        /// </summary>
+        public static ulong GetOpponentAttacks(Position position)
+        {
+            Color opponentColor = position.SideToMove == Color.White ? Color.Black : Color.White;
+
+            return GetAttackedSquares(position, opponentColor);
+        }
 
         /// <summary>
         /// Performs a recursive Perft test to count the number of
