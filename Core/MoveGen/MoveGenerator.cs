@@ -18,6 +18,7 @@
             GeneratePawnMoves(position, moves, ref count);
             GenerateKnightMoves(position, moves, ref count);
             GenerateKingMoves(position, moves, ref count);
+            GenerateSlidingMoves(position, moves, ref count);
 
             // Resize the array to contain only the generated moves.
             Array.Resize(ref moves, count);
@@ -208,6 +209,41 @@
                 {
                     Square targetSquare = Bitboard.PopLeastSignificantBit(ref attacks);
                     moves[count++] = new Move(kingSquare, targetSquare);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Generates all pseudo-legal moves for the current side's sliding pieces (bishop, rook, queen)
+        /// using precomputed attacks and magic bitboards.
+        /// Moves that land on friendly occupied squares are excluded.
+        /// </summary>
+        private static void GenerateSlidingMoves(Position position, Move[] moves, ref int count)
+        {
+            // Since the queen moves like a bishop and a rook, no need to add a separate case for it.
+            // We can just combine the bitboards for bishops and rooks to get all sliding pieces.
+            ulong diagonalSliders = position.board.GetPieceBitboard(PieceType.Bishop, position.SideToMove) | position.board.GetPieceBitboard(PieceType.Queen, position.SideToMove);
+            ulong orthogonalSliders = position.board.GetPieceBitboard(PieceType.Rook, position.SideToMove) | position.board.GetPieceBitboard(PieceType.Queen, position.SideToMove);
+
+            while (diagonalSliders != 0)
+            {
+                Square pieceSquare = Bitboard.PopLeastSignificantBit(ref diagonalSliders);
+                ulong attacks = MagicBitboards.GetBishopAttacks(pieceSquare, position.board.Occupied) & ~position.board.GetOccupancy(position.SideToMove);
+                while (attacks != 0)
+                {
+                    Square targetSquare = Bitboard.PopLeastSignificantBit(ref attacks);
+                    moves[count++] = new Move(pieceSquare, targetSquare);
+                }
+            }
+
+            while (orthogonalSliders != 0)
+            {
+                Square pieceSquare = Bitboard.PopLeastSignificantBit(ref orthogonalSliders);
+                ulong attacks = MagicBitboards.GetRookAttacks(pieceSquare, position.board.Occupied) & ~position.board.GetOccupancy(position.SideToMove);
+                while (attacks != 0)
+                {
+                    Square targetSquare = Bitboard.PopLeastSignificantBit(ref attacks);
+                    moves[count++] = new Move(pieceSquare, targetSquare);
                 }
             }
         }
