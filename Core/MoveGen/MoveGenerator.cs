@@ -26,7 +26,6 @@
             return moves;
         }
 
-
         /// <summary>
         /// Generates all pseudo-legal moves for the current side's pawns.
         /// Moves that land on friendly occupied squares are excluded.
@@ -43,6 +42,7 @@
             GeneratePawnSinglePushes(position, pushDirection, occupied, pawns, moves, ref count);
             GeneratePawnDoublePushes(position, pushDirection, occupied, pawns, moves, ref count);
             GeneratePawnPromotions(position, pushDirection, occupied, opponentPieces, pawns, moves, ref count);
+            GenerateEnPassantCaptures(position, pawns, moves, ref count);   
 
         }
 
@@ -157,6 +157,26 @@
         }
 
         /// <summary>
+        /// Generates en passant pawn captures
+        /// </summary>
+        private static void GenerateEnPassantCaptures(Position position, ulong pawns, Move[] moves, ref int count)
+        {
+            if (position.EnPassantSquare == Square.None)
+                return;
+
+            ulong opponentPawnAttacks = (position.SideToMove == Color.White ? MoveTables.BlackPawnAttacks : MoveTables.WhitePawnAttacks)[position.EnPassantSquare.Index];
+
+            ulong availablePawnsToEnPassant = opponentPawnAttacks & pawns;
+
+            //There can only be a maximum of two pawns that can capture en passant, so we can safely loop over them.
+            while (availablePawnsToEnPassant != 0)
+            {
+                Square pawnSquare = Bitboard.PopLeastSignificantBit(ref availablePawnsToEnPassant);
+                moves[count++] = new Move(pawnSquare, position.EnPassantSquare);
+            }
+        }
+
+        /// <summary>
         /// Generates all pseudo-legal moves for the current side's knights.
         /// Moves that land on friendly occupied squares are excluded.
         /// </summary>
@@ -224,11 +244,14 @@
             // We can just combine the bitboards for bishops and rooks to get all sliding pieces.
             ulong diagonalSliders = position.board.GetPieceBitboard(PieceType.Bishop, position.SideToMove) | position.board.GetPieceBitboard(PieceType.Queen, position.SideToMove);
             ulong orthogonalSliders = position.board.GetPieceBitboard(PieceType.Rook, position.SideToMove) | position.board.GetPieceBitboard(PieceType.Queen, position.SideToMove);
+            
+            ulong friendlyPieces = position.board.GetOccupancy(position.SideToMove);
+            ulong occupied = position.board.Occupied;
 
             while (diagonalSliders != 0)
             {
                 Square pieceSquare = Bitboard.PopLeastSignificantBit(ref diagonalSliders);
-                ulong attacks = MagicBitboards.GetBishopAttacks(pieceSquare, position.board.Occupied) & ~position.board.GetOccupancy(position.SideToMove);
+                ulong attacks = MagicBitboards.GetBishopAttacks(pieceSquare, occupied) & ~friendlyPieces;
                 while (attacks != 0)
                 {
                     Square targetSquare = Bitboard.PopLeastSignificantBit(ref attacks);
@@ -239,7 +262,7 @@
             while (orthogonalSliders != 0)
             {
                 Square pieceSquare = Bitboard.PopLeastSignificantBit(ref orthogonalSliders);
-                ulong attacks = MagicBitboards.GetRookAttacks(pieceSquare, position.board.Occupied) & ~position.board.GetOccupancy(position.SideToMove);
+                ulong attacks = MagicBitboards.GetRookAttacks(pieceSquare, occupied) & ~friendlyPieces;
                 while (attacks != 0)
                 {
                     Square targetSquare = Bitboard.PopLeastSignificantBit(ref attacks);
@@ -247,6 +270,8 @@
                 }
             }
         }
+
+        
 
         /// <summary>
         /// Performs a recursive Perft test to count the number of

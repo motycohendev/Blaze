@@ -27,6 +27,15 @@ namespace Blaze.Core
             Index = index;
         }
 
+        public Square(int rank, int file)
+        {
+            if ((uint)rank >= 8)
+                throw new ArgumentOutOfRangeException(nameof(rank));
+            if ((uint)file >= 8)
+                throw new ArgumentOutOfRangeException(nameof(file));
+            Index = rank * 8 + file;
+        }
+
         /// <summary>
         /// Creates the special None square.
         /// </summary>

@@ -39,10 +39,11 @@ namespace Blaze.Core
             {
                 board.RemovePiece(CapturedPiece, move.TargetSquare);
             }
-            else if (MovingPiece.Type != PieceType.None)
+            else if (MovingPiece.Type != PieceType.Pawn)
             {
                 HalfmoveClock++;
             }
+
             board.MovePiece(move.StartingSquare, move.TargetSquare);
 
             // Promotion
@@ -50,6 +51,30 @@ namespace Blaze.Core
             {
                 board.RemovePiece(MovingPiece, move.TargetSquare);
                 board.AddPiece(new Piece(move.PromotionPiece, MovingPiece.Color), move.TargetSquare);
+            }
+
+            // En passant
+            if (MovingPiece.Type == PieceType.Pawn && move.TargetSquare == EnPassantSquare)
+            {
+                int capturedPawnRank = SideToMove == Color.White ? move.TargetSquare.Rank - 1 : move.TargetSquare.Rank + 1;
+                Square capturedPawnSquare = new Square(capturedPawnRank, move.TargetSquare.File);
+                Piece capturedPawn = board.GetPieceAt(capturedPawnSquare);
+
+                if (capturedPawn.Type != PieceType.Pawn || capturedPawn.Color == SideToMove)
+                    throw new InvalidOperationException("Invalid en passant capture.");
+
+                board.RemovePiece(capturedPawn, capturedPawnSquare);
+            }
+
+            // Double pawn push
+            if (MovingPiece.Type == PieceType.Pawn && Math.Abs(move.StartingSquare.Rank - move.TargetSquare.Rank) == 2)
+            {
+                int enPassantRank = (move.StartingSquare.Rank + move.TargetSquare.Rank) / 2;
+                EnPassantSquare = new Square(enPassantRank, move.StartingSquare.File);
+            }
+            else
+            {
+                EnPassantSquare = Square.None;
             }
 
             if (SideToMove == Color.Black)
