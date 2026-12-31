@@ -91,5 +91,44 @@ namespace Blaze.Core
 
             return square;
         }
+
+        /// <summary>
+        /// Gets all squares strictly between two squares on the same rank, file or diagonal.
+        /// Returns 0 if the squares are not aligned.
+        /// </summary>
+        public static ulong GetSquaresBetween(Square startSquare, Square targetSquare)
+        {
+            int fileDifference = targetSquare.File - startSquare.File;
+            int rankDifference = targetSquare.Rank - startSquare.Rank;
+
+            // Determine the direction of movement.
+            int fileDirection = Math.Sign(fileDifference);
+            int rankDirection = Math.Sign(rankDifference);
+
+            // Check whether the squares are aligned like a rook or bishop.
+            bool sameRank = rankDifference == 0;
+            bool sameFile = fileDifference == 0;
+            bool sameDiagonal = Math.Abs(fileDifference) == Math.Abs(rankDifference);
+
+            if (!sameRank && !sameFile && !sameDiagonal)
+                return 0;
+
+            ulong squares = 0;
+
+            int file = startSquare.File + fileDirection;
+            int rank = startSquare.Rank + rankDirection;
+
+            // Add every square until reaching the target square.
+            while (file != targetSquare.File || rank != targetSquare.Rank)
+            {
+                int squareIndex = rank * 8 + file;
+                squares |= 1UL << squareIndex;
+
+                file += fileDirection;
+                rank += rankDirection;
+            }
+
+            return squares;
+        }
     }
 }

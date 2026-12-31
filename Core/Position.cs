@@ -38,6 +38,26 @@ namespace Blaze.Core
             if (CapturedPiece != Piece.None)
             {
                 board.RemovePiece(CapturedPiece, move.TargetSquare);
+
+                if (CapturedPiece.Type == PieceType.Rook)
+                {
+                    if (move.TargetSquare.ToString() == "a1")
+                    {
+                        this.CastlingRights = this.CastlingRights & ~CastlingRights.WhiteQueenSide;
+                    }
+                    else if (move.TargetSquare.ToString() == "h1")
+                    {
+                        this.CastlingRights = this.CastlingRights & ~CastlingRights.WhiteKingSide;
+                    }
+                    else if (move.TargetSquare.ToString() == "a8")
+                    {
+                        this.CastlingRights = this.CastlingRights & ~CastlingRights.BlackQueenSide;
+                    }
+                    else if (move.TargetSquare.ToString() == "h8")
+                    {
+                        this.CastlingRights = this.CastlingRights & ~CastlingRights.BlackKingSide;
+                    }
+                }
             }
             else if (MovingPiece.Type != PieceType.Pawn)
             {
@@ -61,14 +81,46 @@ namespace Blaze.Core
                 Piece capturedPawn = board.GetPieceAt(capturedPawnSquare);
 
                 if (capturedPawn.Type != PieceType.Pawn || capturedPawn.Color == SideToMove)
-                    throw new InvalidOperationException("Invalid en passant capture.");
+                {
+                    Engine.DisplayPosition();
+                    throw new InvalidOperationException($"Invalid en passant capture. {move.ToString()}");
+                }
 
                 board.RemovePiece(capturedPawn, capturedPawnSquare);
+            }
+
+            // Revoke castling rights
+            if (MovingPiece.Type == PieceType.King)
+            {
+                CastlingRights rights = SideToMove == Color.White ? (CastlingRights.WhiteKingSide | CastlingRights.WhiteQueenSide) : (CastlingRights.BlackKingSide | CastlingRights.BlackQueenSide);
+                this.CastlingRights = this.CastlingRights & ~rights;
+            }
+            else if (MovingPiece.Type == PieceType.Rook)
+            {
+                if (move.StartingSquare.ToString() == "a1") 
+                {
+                    this.CastlingRights = this.CastlingRights & ~CastlingRights.WhiteQueenSide;
+                }
+                else if (move.StartingSquare.ToString() == "h1")
+                {
+                    this.CastlingRights = this.CastlingRights & ~CastlingRights.WhiteKingSide;
+                }
+                if (move.StartingSquare.ToString() == "a8")
+                {
+                    this.CastlingRights = this.CastlingRights & ~CastlingRights.BlackQueenSide;
+                }
+                if (move.StartingSquare.ToString() == "h8")
+                {
+                    this.CastlingRights = this.CastlingRights & ~CastlingRights.BlackKingSide;
+                }
             }
 
             //Castling 
             if (MovingPiece.Type == PieceType.King && Math.Abs(move.StartingSquare.File - move.TargetSquare.File) == 2)
             {
+                CastlingRights rights = SideToMove == Color.White ? (CastlingRights.WhiteKingSide | CastlingRights.WhiteQueenSide) : (CastlingRights.BlackKingSide | CastlingRights.BlackQueenSide);
+                this.CastlingRights = this.CastlingRights & ~rights;
+
                 int rookStartingFile = move.TargetSquare.File == 6 ? 7 : 0;
                 int rookTargetFile = move.TargetSquare.File == 6 ? 5 : 3;
                 Square rookStartingSquare = new Square(move.StartingSquare.Rank, rookStartingFile);
