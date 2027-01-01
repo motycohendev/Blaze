@@ -17,7 +17,7 @@ namespace Blaze.Core
 
         public int FullmoveNumber { get; internal set; } = 1;
         public ulong ZobristKey { get; internal set; } = 0;
-        public static Dictionary<ulong, int> ZobristHistory { get; } = new Dictionary<ulong, int>();
+        public Dictionary<ulong, int> ZobristHistory { get; } = new Dictionary<ulong, int>();
 
         private readonly Stack<UndoInfo> undoStack = new();
 

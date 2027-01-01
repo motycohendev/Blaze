@@ -23,6 +23,7 @@ namespace Blaze
         public static void LoadPosition(string fen)
         {
             CurrentPosition = Fen.Parse(fen);
+            CurrentPosition.ZobristHistory.Clear();
         }
 
         /// <summary>

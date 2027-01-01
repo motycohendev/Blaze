@@ -5,7 +5,7 @@
     /// </summary>
     public class Board
     {
-        private readonly ulong[] pieceBitboards = new ulong[12];
+        public readonly ulong[] pieceBitboards = new ulong[12];
 
         public ulong WhiteOccupancy => GetOccupancy(Color.White);
 

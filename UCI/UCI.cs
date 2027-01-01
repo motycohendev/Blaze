@@ -1,5 +1,6 @@
 ﻿using Blaze.Core.MoveGen;
 using Blaze.Notation;
+using Blaze.Search;
 using System.Diagnostics;
 
 namespace Blaze.UCI
@@ -81,11 +82,8 @@ namespace Blaze.UCI
             }
 
             // Currently just a place holder, play a random legal move.
-            Span<Move> moves = stackalloc Move[256];
-            Random random = new();
-            Engine.GetLegalMoves(ref moves);
-            string bestMove = moves[random.Next(0, moves.Length)].ToString();
-            Console.WriteLine($"bestmove {bestMove}");
+            Move bestMove = Searcher.StartNewSearch(Engine.CurrentPosition);
+            Console.WriteLine($"bestmove {bestMove.ToString()}");
         }
 
 
