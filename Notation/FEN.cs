@@ -27,7 +27,7 @@ namespace Blaze.Notation
             if (!int.TryParse(fields[4], out int halfmoveClock) || halfmoveClock < 0)
                 throw new FormatException("Invalid FEN halfmove clock.");
 
-            if (!int.TryParse(fields[5], out int fullmoveNumber) || fullmoveNumber < 1)
+            if (!int.TryParse(fields[5], out int fullmoveNumber) || fullmoveNumber < 0)
                 throw new FormatException("Invalid FEN fullmove number.");
 
             position.HalfmoveClock = halfmoveClock;

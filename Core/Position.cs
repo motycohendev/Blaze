@@ -87,6 +87,7 @@ namespace Blaze.Core
                 }
 
                 board.RemovePiece(capturedPawn, capturedPawnSquare);
+                HalfmoveClock = 0;
             }
 
             // Revoke castling rights
@@ -147,7 +148,6 @@ namespace Blaze.Core
             SideToMove = SideToMove == Color.White ? Color.Black : Color.White;
 
             undoStack.Push(undoInfo);
-
         }
 
         /// <summary>
@@ -176,6 +176,16 @@ namespace Blaze.Core
                 board.AddPiece(undoInfo.CapturedPiece, move.TargetSquare);
             }
 
+            // En passant
+            if (undoInfo.MovingPiece.Type == PieceType.Pawn && move.TargetSquare == undoInfo.PreviousEnPassantSquare)
+            {
+                int capturedPawnRank = SideToMove == Color.Black ? move.TargetSquare.Rank - 1 : move.TargetSquare.Rank + 1;
+                Square capturedPawnSquare = new Square(capturedPawnRank, move.TargetSquare.File);
+                Piece capturedPawn = new Piece(PieceType.Pawn, SideToMove);
+
+                board.AddPiece(capturedPawn, capturedPawnSquare);
+            }
+
             //Castling
             if (undoInfo.MovingPiece.Type == PieceType.King && Math.Abs(move.StartingSquare.File - move.TargetSquare.File) == 2)
             {
@@ -189,7 +199,8 @@ namespace Blaze.Core
             SideToMove = SideToMove == Color.White ? Color.Black : Color.White;
             FullmoveNumber = undoInfo.PreviousFullmoveNumber;
             HalfmoveClock = undoInfo.PreviousHalfmoveClock;
-
+            EnPassantSquare = undoInfo.PreviousEnPassantSquare;
+            CastlingRights = undoInfo.PreviousCastlingRights;
         }
     }
 

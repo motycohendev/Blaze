@@ -27,7 +27,6 @@ namespace Blaze.Core.MoveGen
 
             GenerateKingMoves(position, moves, ref count, kingSquare, opponentAttacks, numCheckers > 0);
 
-
             // If in double check we can only move our king
             if (numCheckers > 1)
             {
@@ -157,7 +156,7 @@ namespace Blaze.Core.MoveGen
         {
             ulong[] pawnAttacks = position.SideToMove == Color.White ? MoveTables.WhitePawnAttacks : MoveTables.BlackPawnAttacks;
             ulong promotionRank = position.SideToMove == Color.White ? Bitboard.Rank7 : Bitboard.Rank2;
-            ulong pawnsOnPromotionRank = pawns & promotionRank & checkMask;
+            ulong pawnsOnPromotionRank = pawns & promotionRank;
 
             while (pawnsOnPromotionRank != 0)
             {
@@ -197,20 +196,58 @@ namespace Blaze.Core.MoveGen
         /// </summary>
         private static void GenerateEnPassantCaptures(Position position, ulong pawns, Move[] moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
         {
-            if (position.EnPassantSquare == Square.None || !Bitboard.Contains(checkMask, position.EnPassantSquare))
+            if (position.EnPassantSquare == Square.None)
                 return;
 
-            ulong opponentPawnAttacks = (position.SideToMove == Color.White ? MoveTables.BlackPawnAttacks : MoveTables.WhitePawnAttacks)[position.EnPassantSquare.Index];
+            ulong opponentPawnAttacks =
+                (position.SideToMove == Color.White
+                    ? MoveTables.BlackPawnAttacks
+                    : MoveTables.WhitePawnAttacks)[position.EnPassantSquare.Index];
 
             ulong availablePawnsToEnPassant = opponentPawnAttacks & pawns;
 
-            //There can only be a maximum of two pawns that can capture en passant, so we can safely loop over them.
             while (availablePawnsToEnPassant != 0)
             {
                 Square pawnSquare = Bitboard.PopLeastSignificantBit(ref availablePawnsToEnPassant);
-                if (!Bitboard.Contains(pinned, pawnSquare) || Bitboard.Contains(pinLines[pawnSquare.Index], position.EnPassantSquare))
+
+                if (IsEnPassantLegal(position, pawnSquare, position.EnPassantSquare))
+                {
                     moves[count++] = new Move(pawnSquare, position.EnPassantSquare);
+                }
             }
+        }
+
+        private static bool IsEnPassantLegal(Position position, Square pawnSquare, Square targetSquare)
+        {
+            Color us = position.SideToMove;
+            Color them = us == Color.White ? Color.Black : Color.White;
+
+            int capturedPawnRank = us == Color.White
+                ? targetSquare.Rank - 1 : targetSquare.Rank + 1;
+
+            Square capturedPawnSquare = new(capturedPawnRank, targetSquare.File);
+
+            ulong occupied = position.board.Occupied;
+
+            // Remove both pawns from their original squares.
+            occupied = Bitboard.ClearBit(occupied, pawnSquare);
+            occupied = Bitboard.ClearBit(occupied, capturedPawnSquare);
+
+            // Place our pawn on the en passant destination.
+            occupied = Bitboard.SetBit(occupied, targetSquare);
+
+            Square kingSquare = Bitboard.GetLeastSignificantSquare(position.board.GetPieceBitboard(PieceType.King, us));
+
+            ulong enemyRooksQueens = position.board.GetPieceBitboard(PieceType.Rook, them) | position.board.GetPieceBitboard(PieceType.Queen, them);
+
+            ulong enemyBishopsQueens = position.board.GetPieceBitboard(PieceType.Bishop, them) | position.board.GetPieceBitboard(PieceType.Queen, them);
+
+            // Check for newly exposed sliding attacks.
+            ulong rookAttacks = MagicBitboards.GetRookAttacks(kingSquare, occupied);
+            ulong bishopAttacks = MagicBitboards.GetBishopAttacks(kingSquare, occupied);
+
+            return (rookAttacks & enemyRooksQueens) == 0 &&
+                   (bishopAttacks & enemyBishopsQueens) == 0;
         }
 
         /// <summary>
@@ -402,7 +439,6 @@ namespace Blaze.Core.MoveGen
         public static ulong ComputeCheckers(Position position, Square kingSquare, Color enemyColor)
         {
             ulong occupied = position.board.Occupied;
-
             ulong attackerPawns = position.board.GetPieceBitboard(PieceType.Pawn, enemyColor);
             ulong attackerKnights = position.board.GetPieceBitboard(PieceType.Knight, enemyColor);
             ulong attackerDiagonalSilders = position.board.GetPieceBitboard(PieceType.Bishop, enemyColor)
@@ -484,8 +520,9 @@ namespace Blaze.Core.MoveGen
             Move[] moves = GenerateLegalMoves(position);
 
             // At depth one, each generated move represents one leaf node, so return the count of moves directly.
-            if (depth == 1)
-                return (ulong)moves.Length;
+            if (depth == 0)
+                return 1;
+            //    return (ulong)moves.Length;
 
             ulong nodes = 0;
 
