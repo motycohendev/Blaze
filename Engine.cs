@@ -44,10 +44,10 @@ namespace Blaze
         /// <summary>
         /// Returns an array of all legal moves for the current position.
         /// </summary>
-        public static Move[] GetLegalMoves()
+        public static int GetLegalMoves(ref Span<Move> moves)
         {
-            return MoveGenerator.GenerateLegalMoves(CurrentPosition);
-        }
+            return MoveGenerator.GenerateLegalMoves(CurrentPosition, ref moves);
+        }   
 
         /// <summary>
         /// Displays the current board and its FEN representation.

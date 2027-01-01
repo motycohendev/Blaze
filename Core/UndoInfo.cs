@@ -15,8 +15,9 @@
 
         public int PreviousHalfmoveClock { get; }
         public int PreviousFullmoveNumber { get; }
+        public ulong PreviousZobristKey { get; }
 
-        public UndoInfo(Piece movingPiece, Piece capturedPiece, PieceType promotionPieceType, CastlingRights previousCastlingRights, Square previousEnPassantSquare, int previousHalfmoveClock, int previousFullmoveNumber)
+        public UndoInfo(Piece movingPiece, Piece capturedPiece, PieceType promotionPieceType, CastlingRights previousCastlingRights, Square previousEnPassantSquare, int previousHalfmoveClock, int previousFullmoveNumber, ulong previousZobristKey)
         {
             MovingPiece = movingPiece;
             CapturedPiece = capturedPiece;
@@ -25,6 +26,7 @@
             PreviousEnPassantSquare = previousEnPassantSquare;
             PreviousHalfmoveClock = previousHalfmoveClock;
             PreviousFullmoveNumber = previousFullmoveNumber;
+            PreviousZobristKey = previousZobristKey;
         }
     }
 }

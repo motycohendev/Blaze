@@ -16,14 +16,77 @@ namespace Blaze.Core
         public int HalfmoveClock { get; internal set; }
 
         public int FullmoveNumber { get; internal set; } = 1;
+        public ulong ZobristKey { get; internal set; } = 0;
+        public static Dictionary<ulong, int> ZobristHistory { get; } = new Dictionary<ulong, int>();
 
         private readonly Stack<UndoInfo> undoStack = new();
+
+        public bool isDraw()
+        {
+            return isDrawByFiftyMoveRule() || isDrawByInsufficientMaterial() || isDrawByThreefoldRepetition();
+        }
+
+        private bool isDrawByFiftyMoveRule()
+        {
+            return HalfmoveClock >= 100;
+        }
+
+        private bool isDrawByInsufficientMaterial()
+        {
+            int whitePieces = 0;
+            int blackPieces = 0;
+            for (int type = 1; type <= 6; type++)
+            {
+                whitePieces += Bitboard.Count(board.GetPieceBitboard((PieceType)type, Color.White));
+                blackPieces += Bitboard.Count(board.GetPieceBitboard((PieceType)type, Color.Black));
+            }
+            // Only kings left
+            if (whitePieces == 1 && blackPieces == 1)
+                return true;
+            // King and bishop vs king
+            if ((whitePieces == 2 && blackPieces == 1) || (whitePieces == 1 && blackPieces == 2))
+            {
+                if (Bitboard.Count(board.GetPieceBitboard(PieceType.Bishop, Color.White)) == 1 ||
+                    Bitboard.Count(board.GetPieceBitboard(PieceType.Bishop, Color.Black)) == 1)
+                {
+                    return true;
+                }
+            }
+            // King and knight vs king
+            if ((whitePieces == 2 && blackPieces == 1) || (whitePieces == 1 && blackPieces == 2))
+            {
+                if (Bitboard.Count(board.GetPieceBitboard(PieceType.Knight, Color.White)) == 1 ||
+                    Bitboard.Count(board.GetPieceBitboard(PieceType.Knight, Color.Black)) == 1)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private bool isDrawByThreefoldRepetition()
+        {
+            foreach (var entry in ZobristHistory)
+            {
+                if (entry.Value >= 3)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         /// <summary>
         /// Makes a move on the board and updates all the relevent information
         /// </summary>
         public void MakeMove(Move move)
         {
+            if (ZobristKey == 0)
+            {
+                ZobristKey = Zobrist.CalculateHash(this);
+                ZobristHistory.Add(ZobristKey, 1);
+            }
+
             if (move.IsNone)
                 throw new ArgumentException("Cannot make an empty move.", nameof(move));
             if (move.StartingSquare == move.TargetSquare)
@@ -32,7 +95,7 @@ namespace Blaze.Core
             Piece CapturedPiece = board.GetPieceAt(move.TargetSquare);
             Piece MovingPiece = board.GetPieceAt(move.StartingSquare);
 
-            UndoInfo undoInfo = new(MovingPiece, CapturedPiece, move.PromotionPiece, CastlingRights, EnPassantSquare, HalfmoveClock, FullmoveNumber);
+            UndoInfo undoInfo = new(MovingPiece, CapturedPiece, move.PromotionPiece, CastlingRights, EnPassantSquare, HalfmoveClock, FullmoveNumber, ZobristKey);
 
             // Capture
             if (CapturedPiece != Piece.None)
@@ -146,7 +209,15 @@ namespace Blaze.Core
             }
 
             SideToMove = SideToMove == Color.White ? Color.Black : Color.White;
-
+            ZobristKey = Zobrist.CalculateHash(this);
+            if (ZobristHistory.ContainsKey(ZobristKey))
+            {
+                ZobristHistory[ZobristKey]++;
+            }
+            else
+            {
+                ZobristHistory[ZobristKey] = 1;
+            }
             undoStack.Push(undoInfo);
         }
 
@@ -201,6 +272,9 @@ namespace Blaze.Core
             HalfmoveClock = undoInfo.PreviousHalfmoveClock;
             EnPassantSquare = undoInfo.PreviousEnPassantSquare;
             CastlingRights = undoInfo.PreviousCastlingRights;
+            ZobristHistory[ZobristKey]--;
+            ZobristKey = undoInfo.PreviousZobristKey;
+
         }
     }
 

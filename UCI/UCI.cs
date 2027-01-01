@@ -81,8 +81,9 @@ namespace Blaze.UCI
             }
 
             // Currently just a place holder, play a random legal move.
+            Span<Move> moves = stackalloc Move[256];
             Random random = new();
-            Move[] moves = Engine.GetLegalMoves();
+            Engine.GetLegalMoves(ref moves);
             string bestMove = moves[random.Next(0, moves.Length)].ToString();
             Console.WriteLine($"bestmove {bestMove}");
         }
@@ -105,7 +106,9 @@ namespace Blaze.UCI
             ulong totalNodes = 0;
 
             // Generate all legal moves from the current position.
-            foreach (Move move in Engine.GetLegalMoves())
+            Span<Move> moves = stackalloc Move[256];
+            Engine.GetLegalMoves(ref moves);
+            foreach (Move move in moves)
             {
                 // Play the move, and recursively perform the Perft test at depth - 1.
                 Engine.MakeMove(move);

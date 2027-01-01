@@ -7,12 +7,13 @@ namespace Blaze.Core.MoveGen
     /// </summary>
     public static class MoveGenerator
     {
+
+        private static int numCheckers;
         /// <summary>
         /// Generates all legal moves for the side to move.
         /// </summary>
-        public static Move[] GenerateLegalMoves(Position position)
+        public static int GenerateLegalMoves(Position position, ref Span<Move> moves)
         {
-            Move[] moves = new Move[256];
             int count = 0;
 
             Square kingSquare = Bitboard.GetLeastSignificantSquare(position.board.GetPieceBitboard(PieceType.King, position.SideToMove));
@@ -20,7 +21,7 @@ namespace Blaze.Core.MoveGen
 
             ulong opponentAttacks = GetOpponentAttacks(position);
             ulong checkers = ComputeCheckers(position, kingSquare, enemyColor);
-            int numCheckers = BitOperations.PopCount(checkers);
+            numCheckers = BitOperations.PopCount(checkers);
 
             Span<ulong> pinLines = stackalloc ulong[64];
             ComputePins(position, kingSquare, enemyColor, out ulong pinned, pinLines);
@@ -30,9 +31,8 @@ namespace Blaze.Core.MoveGen
             // If in double check we can only move our king
             if (numCheckers > 1)
             {
-                Array.Resize(ref moves, count);
-
-                return moves;
+                moves = moves.Slice(0, count);
+                return moves.Length;
             }
 
             // all the squares a non-king piece is allowed to move to.
@@ -48,16 +48,17 @@ namespace Blaze.Core.MoveGen
             GenerateKnightMoves(position, moves, ref count, checkMask, pinned);
             GenerateSlidingMoves(position, moves, ref count, checkMask, pinned, pinLines);
 
-            Array.Resize(ref moves, count);
-
-            return moves;
+            moves = moves.Slice(0, count);
+            return count;
         }
+
+        public static bool IsInCheck() => numCheckers > 0;
 
         /// <summary>
         /// Generates all pseudo-legal moves for the current side's pawns.
         /// Moves that land on friendly occupied squares are excluded.
         /// </summary>
-        private static void GeneratePawnMoves(Position position, Move[] moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
+        private static void GeneratePawnMoves(Position position, Span<Move> moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
         {
             ulong pawns = position.board.GetPieceBitboard(PieceType.Pawn, position.SideToMove);
             ulong opponentPieces = position.board.GetOccupancy(position.SideToMove == Color.White ? Color.Black : Color.White);
@@ -77,7 +78,7 @@ namespace Blaze.Core.MoveGen
         /// <summary>
         /// Generates non-promotions pawn pushes.
         /// </summary>
-        private static void GeneratePawnSinglePushes(Position position, int pushDirection, ulong occupied, ulong pawns, Move[] moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
+        private static void GeneratePawnSinglePushes(Position position, int pushDirection, ulong occupied, ulong pawns, Span<Move> moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
         {
             // Promotions are handled separately, so we only consider pawns that are not on the promotion rank.
             ulong promotionRankMask = position.SideToMove == Color.White ? Bitboard.Rank7 : Bitboard.Rank2;
@@ -100,7 +101,7 @@ namespace Blaze.Core.MoveGen
         /// <summary>
         /// Generates double-square pawn advances from the starting rank.
         /// </summary>
-        private static void GeneratePawnDoublePushes(Position position, int pushDirection, ulong occupied, ulong pawns, Move[] moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
+        private static void GeneratePawnDoublePushes(Position position, int pushDirection, ulong occupied, ulong pawns, Span<Move> moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
         {
             // Pawns can only double push from their starting rank, so we filter for those pawns.
             ulong startingRankMask = position.SideToMove == Color.White ? Bitboard.Rank2 : Bitboard.Rank7;
@@ -125,7 +126,7 @@ namespace Blaze.Core.MoveGen
         /// <summary>
         /// Generates non-promotions pawn captures.
         /// </summary>
-        private static void GeneratePawnCaptures(Position position, ulong opponentPieces, ulong pawns, Move[] moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
+        private static void GeneratePawnCaptures(Position position, ulong opponentPieces, ulong pawns, Span<Move> moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
         {
             ulong[] pawnAttacks = position.SideToMove == Color.White ? MoveTables.WhitePawnAttacks : MoveTables.BlackPawnAttacks;
 
@@ -152,7 +153,7 @@ namespace Blaze.Core.MoveGen
         /// <summary>
         /// Generates promotions pawn pushes and captures
         /// </summary>
-        private static void GeneratePawnPromotions(Position position, int pushDirection, ulong occupied, ulong opponentPieces, ulong pawns, Move[] moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
+        private static void GeneratePawnPromotions(Position position, int pushDirection, ulong occupied, ulong opponentPieces, ulong pawns, Span<Move> moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
         {
             ulong[] pawnAttacks = position.SideToMove == Color.White ? MoveTables.WhitePawnAttacks : MoveTables.BlackPawnAttacks;
             ulong promotionRank = position.SideToMove == Color.White ? Bitboard.Rank7 : Bitboard.Rank2;
@@ -194,7 +195,7 @@ namespace Blaze.Core.MoveGen
         /// <summary>
         /// Generates en passant pawn captures
         /// </summary>
-        private static void GenerateEnPassantCaptures(Position position, ulong pawns, Move[] moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
+        private static void GenerateEnPassantCaptures(Position position, ulong pawns, Span<Move> moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
         {
             if (position.EnPassantSquare == Square.None)
                 return;
@@ -254,7 +255,7 @@ namespace Blaze.Core.MoveGen
         /// Generates all pseudo-legal moves for the current side's knights.
         /// Moves that land on friendly occupied squares are excluded.
         /// </summary>
-        private static void GenerateKnightMoves(Position position, Move[] moves, ref int count, ulong checkMask, ulong pinned)
+        private static void GenerateKnightMoves(Position position, Span<Move> moves, ref int count, ulong checkMask, ulong pinned)
         {
             ulong knights = position.board.GetPieceBitboard(PieceType.Knight, position.SideToMove) & ~pinned;
 
@@ -282,7 +283,7 @@ namespace Blaze.Core.MoveGen
         /// Generates all pseudo-legal moves for the current side's king.
         /// Moves that land on friendly occupied squares are excluded.
         /// </summary>
-        private static void GenerateKingMoves(Position position, Move[] moves, ref int count, Square kingSquare, ulong opponentAttacks, bool isInCheck)
+        private static void GenerateKingMoves(Position position, Span<Move> moves, ref int count, Square kingSquare, ulong opponentAttacks, bool isInCheck)
         {
             ulong friendlyPieces = position.board.GetOccupancy(position.SideToMove);
 
@@ -299,7 +300,7 @@ namespace Blaze.Core.MoveGen
                 GenerateCastlingMoves(position, moves, ref count, opponentAttacks);
         }
 
-        private static void GenerateCastlingMoves(Position position, Move[] moves, ref int count, ulong opponentAttacks)
+        private static void GenerateCastlingMoves(Position position, Span<Move> moves, ref int count, ulong opponentAttacks)
         {
             ulong king = position.board.GetPieceBitboard(PieceType.King, position.SideToMove);
 
@@ -341,7 +342,7 @@ namespace Blaze.Core.MoveGen
         /// using precomputed attacks and magic bitboards.
         /// Moves that land on friendly occupied squares are excluded.
         /// </summary>
-        private static void GenerateSlidingMoves(Position position, Move[] moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
+        private static void GenerateSlidingMoves(Position position, Span<Move> moves, ref int count, ulong checkMask, ulong pinned, Span<ulong> pinLines)
         {
             // Since the queen moves like a bishop and a rook, no need to add a separate case for it.
             // We can just combine the bitboards for bishops and rooks to get all sliding pieces.
@@ -517,12 +518,12 @@ namespace Blaze.Core.MoveGen
         /// <returns>The total number of leaf nodes reached.</returns>
         public static ulong PerformPerftTest(Position position, int depth)
         {
-            Move[] moves = GenerateLegalMoves(position);
+            Span<Move> moves = stackalloc Move[256];
+            Engine.GetLegalMoves(ref moves);
 
             // At depth one, each generated move represents one leaf node, so return the count of moves directly.
-            if (depth == 0)
-                return 1;
-            //    return (ulong)moves.Length;
+            if (depth == 1)
+                return (ulong)moves.Length;
 
             ulong nodes = 0;
 
