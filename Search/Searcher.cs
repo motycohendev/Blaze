@@ -9,12 +9,14 @@ namespace Blaze.Search
     {
 
         private const int NEGATIVE_INFINITY = -1_000_000;
-        private static Move bestMove = Move.None;
+        private static Move bestMove;
         private static int nodesSearched = 0;
         private static Stopwatch stopwatch = new Stopwatch();
 
         public static Move StartNewSearch(Position position)
         {
+            bestMove = Move.None;
+
             nodesSearched = 0;
             stopwatch.Restart();
 

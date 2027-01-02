@@ -9,10 +9,13 @@ namespace Blaze.Core.MoveGen
     {
 
         private static int numCheckers;
+        // A bitboard representing all the squares that we "can" move to, used to filter for captures only during quiescence.
+        private static ulong movementMask;
+
         /// <summary>
         /// Generates all legal moves for the side to move.
         /// </summary>
-        public static int GenerateLegalMoves(Position position, ref Span<Move> moves)
+        public static int GenerateLegalMoves(Position position, ref Span<Move> moves, bool generateCapturesOnly = false)
         {
             int count = 0;
 
@@ -38,11 +41,16 @@ namespace Blaze.Core.MoveGen
             // all the squares a non-king piece is allowed to move to.
             // If we are in check its all the squares between the checker and the king (if the checker is a slider piece) and the checker square
             // Otherwise its a full bitboard, because we can move everywhere.
+            movementMask = ulong.MaxValue;
             ulong checkMask = ulong.MaxValue;
             if (numCheckers == 1)
             {
                 Square checkerSquare = Bitboard.GetLeastSignificantSquare(checkers);
                 checkMask = checkers | Bitboard.GetSquaresBetween(kingSquare, checkerSquare);
+            }
+            else if (generateCapturesOnly)
+            {
+                movementMask = position.board.GetOccupancy(enemyColor);
             }
             GeneratePawnMoves(position, moves, ref count, checkMask, pinned, pinLines);
             GenerateKnightMoves(position, moves, ref count, checkMask, pinned);
@@ -66,8 +74,11 @@ namespace Blaze.Core.MoveGen
             int pushDirection = position.SideToMove == Color.White ? 8 : -8;
             ulong occupied = position.board.Occupied;
 
-            GeneratePawnSinglePushes(position, pushDirection, occupied, pawns, moves, ref count, checkMask, pinned, pinLines);
-            GeneratePawnDoublePushes(position, pushDirection, occupied, pawns, moves, ref count, checkMask, pinned, pinLines);
+            // During quiescence search, we only want to generate captures, so we can skip the pawn pushes.
+            if (movementMask != ulong.MaxValue) {
+                GeneratePawnSinglePushes(position, pushDirection, occupied, pawns, moves, ref count, checkMask, pinned, pinLines);
+                GeneratePawnDoublePushes(position, pushDirection, occupied, pawns, moves, ref count, checkMask, pinned, pinLines);
+            }
             GeneratePawnCaptures(position, opponentPieces, pawns, moves, ref count, checkMask, pinned, pinLines);
 
             GeneratePawnPromotions(position, pushDirection, occupied, opponentPieces, pawns, moves, ref count, checkMask, pinned, pinLines);
@@ -163,19 +174,6 @@ namespace Blaze.Core.MoveGen
             {
                 Square pawnSquare = Bitboard.PopLeastSignificantBit(ref pawnsOnPromotionRank);
 
-                // Pawn Pushes
-                Square targetSquare = new Square(pawnSquare.Index + pushDirection);
-
-                if (!Bitboard.Contains(occupied, targetSquare) && Bitboard.Contains(checkMask, targetSquare) &&
-                    (!Bitboard.Contains(pinned, pawnSquare) || Bitboard.Contains(pinLines[pawnSquare.Index], targetSquare)))
-                {
-                    moves[count++] = new Move(pawnSquare, targetSquare, PieceType.Knight);
-                    moves[count++] = new Move(pawnSquare, targetSquare, PieceType.Bishop);
-                    moves[count++] = new Move(pawnSquare, targetSquare, PieceType.Rook);
-                    moves[count++] = new Move(pawnSquare, targetSquare, PieceType.Queen);
-                }
-
-
                 // Pawn Captures
                 ulong captures = pawnAttacks[pawnSquare.Index] & opponentPieces & checkMask;
                 while (captures != 0)
@@ -188,6 +186,20 @@ namespace Blaze.Core.MoveGen
                         moves[count++] = new Move(pawnSquare, capturedSquare, PieceType.Rook);
                         moves[count++] = new Move(pawnSquare, capturedSquare, PieceType.Queen);
                     }
+                }
+
+                if (movementMask != ulong.MaxValue)
+                    continue;
+                // Pawn Pushes
+                Square targetSquare = new Square(pawnSquare.Index + pushDirection);
+
+                if (!Bitboard.Contains(occupied, targetSquare) && Bitboard.Contains(checkMask, targetSquare) &&
+                    (!Bitboard.Contains(pinned, pawnSquare) || Bitboard.Contains(pinLines[pawnSquare.Index], targetSquare)))
+                {
+                    moves[count++] = new Move(pawnSquare, targetSquare, PieceType.Knight);
+                    moves[count++] = new Move(pawnSquare, targetSquare, PieceType.Bishop);
+                    moves[count++] = new Move(pawnSquare, targetSquare, PieceType.Rook);
+                    moves[count++] = new Move(pawnSquare, targetSquare, PieceType.Queen);
                 }
             }
         }
@@ -267,7 +279,7 @@ namespace Blaze.Core.MoveGen
                 Square knightSquare = Bitboard.PopLeastSignificantBit(ref knights);
 
                 // Exclude squares occupied by friendly pieces.
-                ulong attacks = MoveTables.KnightAttacks[knightSquare.Index] & ~friendlyPieces & checkMask;
+                ulong attacks = MoveTables.KnightAttacks[knightSquare.Index] & ~friendlyPieces & checkMask & movementMask;
 
                 // Process each available destination square.
                 while (attacks != 0)
@@ -288,7 +300,7 @@ namespace Blaze.Core.MoveGen
             ulong friendlyPieces = position.board.GetOccupancy(position.SideToMove);
 
             // Exclude squares occupied by friendly pieces.
-            ulong attacks = MoveTables.KingAttacks[kingSquare.Index] & ~friendlyPieces & ~opponentAttacks;
+            ulong attacks = MoveTables.KingAttacks[kingSquare.Index] & ~friendlyPieces & ~opponentAttacks & movementMask;
             // Process each available destination square.
             while (attacks != 0)
             {
@@ -296,7 +308,7 @@ namespace Blaze.Core.MoveGen
                 moves[count++] = new Move(kingSquare, targetSquare);
             }
 
-            if (!isInCheck)
+            if (!isInCheck && movementMask == ulong.MaxValue)
                 GenerateCastlingMoves(position, moves, ref count, opponentAttacks);
         }
 
@@ -355,7 +367,7 @@ namespace Blaze.Core.MoveGen
             while (diagonalSliders != 0)
             {
                 Square pieceSquare = Bitboard.PopLeastSignificantBit(ref diagonalSliders);
-                ulong attacks = MagicBitboards.GetBishopAttacks(pieceSquare, occupied) & ~friendlyPieces & checkMask;
+                ulong attacks = MagicBitboards.GetBishopAttacks(pieceSquare, occupied) & ~friendlyPieces & checkMask & movementMask;
 
                 if (Bitboard.Contains(pinned, pieceSquare))
                     attacks &= pinLines[pieceSquare.Index];
@@ -369,7 +381,7 @@ namespace Blaze.Core.MoveGen
             while (orthogonalSliders != 0)
             {
                 Square pieceSquare = Bitboard.PopLeastSignificantBit(ref orthogonalSliders);
-                ulong attacks = MagicBitboards.GetRookAttacks(pieceSquare, occupied) & ~friendlyPieces & checkMask;
+                ulong attacks = MagicBitboards.GetRookAttacks(pieceSquare, occupied) & ~friendlyPieces & checkMask & movementMask;
                 if (Bitboard.Contains(pinned, pieceSquare))
                     attacks &= pinLines[pieceSquare.Index];
                 while (attacks != 0)

@@ -18,7 +18,10 @@ namespace Blaze.Evaluation
         public static int Evaluate(Position position)
         {
             int colorBias = (position.SideToMove == Color.White) ? 1 : -1;
-            return EvaluateMaterial(position) * colorBias;
+
+            int evaluation = EvaluateMaterial(position);
+            evaluation += Activity.EvaluatePieceSquareTables(position);
+            return evaluation * colorBias;
         }
 
         private static int EvaluateMaterial(Position position)
