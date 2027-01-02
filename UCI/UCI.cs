@@ -82,7 +82,7 @@ namespace Blaze.UCI
             }
 
             // Currently just a place holder, play a random legal move.
-            Move bestMove = Searcher.StartNewSearch(Engine.CurrentPosition);
+            Move bestMove = Engine.StartThinking();
             Console.WriteLine($"bestmove {bestMove.ToString()}");
         }
 

@@ -1,11 +1,14 @@
 ﻿using Blaze.Core;
 using Blaze.Core.MoveGen;
 using Blaze.Notation;
+using Blaze.Search;
 
 namespace Blaze
 {
     public static class Engine
     {
+
+        public const int MAX_THINKING_TIME_MS = 1000;
 
         /// <summary>
         /// The position of the current board, shared across the engine.
@@ -45,10 +48,15 @@ namespace Blaze
         /// <summary>
         /// Returns an array of all legal moves for the current position.
         /// </summary>
-        public static int GetLegalMoves(ref Span<Move> moves)
+        public static int GetLegalMoves(ref Span<Move> moves, bool generateCapturesOnly = false)
         {
-            return MoveGenerator.GenerateLegalMoves(CurrentPosition, ref moves);
-        }   
+            return MoveGenerator.GenerateLegalMoves(CurrentPosition, ref moves, generateCapturesOnly);
+        }
+
+        public static Move StartThinking()
+        {
+            return Searcher.StartNewSearch(CurrentPosition, MAX_THINKING_TIME_MS);
+        }
 
         /// <summary>
         /// Displays the current board and its FEN representation.

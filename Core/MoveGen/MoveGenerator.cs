@@ -29,6 +29,11 @@ namespace Blaze.Core.MoveGen
             Span<ulong> pinLines = stackalloc ulong[64];
             ComputePins(position, kingSquare, enemyColor, out ulong pinned, pinLines);
 
+            movementMask = ulong.MaxValue;
+            if (generateCapturesOnly)
+            {
+                movementMask = position.board.GetOccupancy(enemyColor);
+            }
             GenerateKingMoves(position, moves, ref count, kingSquare, opponentAttacks, numCheckers > 0);
 
             // If in double check we can only move our king
@@ -41,16 +46,11 @@ namespace Blaze.Core.MoveGen
             // all the squares a non-king piece is allowed to move to.
             // If we are in check its all the squares between the checker and the king (if the checker is a slider piece) and the checker square
             // Otherwise its a full bitboard, because we can move everywhere.
-            movementMask = ulong.MaxValue;
             ulong checkMask = ulong.MaxValue;
             if (numCheckers == 1)
             {
                 Square checkerSquare = Bitboard.GetLeastSignificantSquare(checkers);
                 checkMask = checkers | Bitboard.GetSquaresBetween(kingSquare, checkerSquare);
-            }
-            else if (generateCapturesOnly)
-            {
-                movementMask = position.board.GetOccupancy(enemyColor);
             }
             GeneratePawnMoves(position, moves, ref count, checkMask, pinned, pinLines);
             GenerateKnightMoves(position, moves, ref count, checkMask, pinned);
@@ -75,7 +75,7 @@ namespace Blaze.Core.MoveGen
             ulong occupied = position.board.Occupied;
 
             // During quiescence search, we only want to generate captures, so we can skip the pawn pushes.
-            if (movementMask != ulong.MaxValue) {
+            if (movementMask == ulong.MaxValue) {
                 GeneratePawnSinglePushes(position, pushDirection, occupied, pawns, moves, ref count, checkMask, pinned, pinLines);
                 GeneratePawnDoublePushes(position, pushDirection, occupied, pawns, moves, ref count, checkMask, pinned, pinLines);
             }
