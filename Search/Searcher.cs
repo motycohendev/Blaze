@@ -47,7 +47,7 @@ namespace Blaze.Search
             {
                 Move iterationBestMove = bestMove;
 
-                int eval = Search(position, CurrentDepth, 0, ref iterationBestMove);
+                int eval = Search(position, CurrentDepth, NEGATIVE_INFINITY, -NEGATIVE_INFINITY, 0, ref iterationBestMove);
 
                 // Discard incomplete iterations.
                 if (shouldStop && CurrentDepth > 1)
@@ -59,19 +59,15 @@ namespace Blaze.Search
             }
         }
 
-        private static int Search(Position position, int depth, int plyFromRoot, ref Move rootBestMove)
+        private static int Search(Position position, int depth, int alpha, int beta, int plyFromRoot, ref Move rootBestMove)
         {
             pvLength[plyFromRoot] = plyFromRoot;
 
-            // Check the clock periodically.
-            if ((plyFromRoot == 0 || (nodesSearched & 1023) == 0) && stopwatch.ElapsedMilliseconds >= thinkingTimeMs && CurrentDepth > 1)
-            {
-                shouldStop = true;
+            if (ShouldStopSearch())
                 return 0;
-            }
 
             if (depth == 0)
-                return Evaluator.Evaluate(position);
+                return QuiescenceSearch(position, alpha, beta);
 
             Span<Move> moves = stackalloc Move[256];
 
@@ -96,7 +92,7 @@ namespace Blaze.Search
 
                 position.MakeMove(moves[i]);
 
-                int score = -Search(position, depth - 1, plyFromRoot + 1, ref rootBestMove);
+                int score = -Search(position, depth - 1, -beta, -alpha, plyFromRoot + 1, ref rootBestMove);
 
                 position.UndoMove(moves[i]);
 
@@ -120,9 +116,61 @@ namespace Blaze.Search
                     if (plyFromRoot == 0)
                         rootBestMove = moves[i];
                 }
+                alpha = Math.Max(alpha, bestScore);
+                if (alpha >= beta)
+                    break; // Beta cutoff
             }
 
             return bestScore;
+        }
+
+        private static int QuiescenceSearch(Position position, int alpha, int beta)
+        {
+            if (ShouldStopSearch())
+                return 0;
+
+            int standPat = Evaluator.Evaluate(position);
+
+            if (standPat >= beta)
+                return standPat;
+
+            if (standPat > alpha)
+                alpha = standPat;
+
+            Span<Move> moves = stackalloc Move[256];
+            int count = MoveGenerator.GenerateLegalMoves(position, ref moves, generateCapturesOnly: true);
+
+            for (int i = 0; i < count; i++)
+            {
+                nodesSearched++;
+
+                position.MakeMove(moves[i]);
+
+                int score = -QuiescenceSearch(position, -beta, -alpha);
+
+                position.UndoMove(moves[i]);
+
+                if (shouldStop)
+                    return 0;
+
+                if (score >= beta)
+                    return score;
+                if (score > standPat)
+                    standPat = score;
+                if (score > alpha)
+                    alpha = score;
+            }
+
+            return standPat;
+        }
+
+        private static bool ShouldStopSearch()
+        {
+            if (stopwatch.ElapsedMilliseconds < thinkingTimeMs)
+                return false;
+
+            shouldStop = true;
+            return true;
         }
 
         private static void PrintInfoLine(int depth, int score, int nodes, TimeSpan elapsed)
